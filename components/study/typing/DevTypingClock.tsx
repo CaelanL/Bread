@@ -8,21 +8,22 @@ import { StyleSheet, Text } from 'react-native';
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
 /** Development builds only: the typing clock as it runs, for the device check. */
-export function DevTypingClock({ clock, attemptsMs, wordCount }: {
+export function DevTypingClock({ clock, getAttemptsMs, wordCount }: {
   clock: ChunkClock | undefined;
-  attemptsMs: readonly number[];
+  getAttemptsMs: () => readonly number[];
   wordCount: number;
 }) {
   const colors = Colors[useColorScheme() ?? 'light'];
-  const [now, setNow] = useState(() => Date.now());
+  // Read in the timer, not in render: the attempts list grows in place, so a memoized render would miss it.
+  const [{ now, total }, setTick] = useState({ now: Date.now(), total: 0 });
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 200);
+    const timer = setInterval(() => setTick({ now: Date.now(), total: sessionTypingMs(getAttemptsMs(), wordCount) }), 200);
     return () => clearInterval(timer);
-  }, []);
+  }, [getAttemptsMs, wordCount]);
   const gap = clock?.last != null ? Math.min(Math.max(now - clock.last, 0), GAP_CAP_MS) : 0;
   return (
     <Text testID="dev-typing-clock" style={[styles.line, { color: colors.icon }]}>
-      chunk {seconds(clock?.ms ?? 0)} · gap {seconds(gap)}{gap >= GAP_CAP_MS ? ' (cap)' : ''} · session {seconds(sessionTypingMs(attemptsMs, wordCount))} of {seconds(wordCount * 5000)}
+      chunk {seconds(clock?.ms ?? 0)} · gap {seconds(gap)}{gap >= GAP_CAP_MS ? ' (cap)' : ''} · session {seconds(total)} of {seconds(wordCount * 5000)}
     </Text>
   );
 }

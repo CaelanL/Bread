@@ -30,7 +30,7 @@ export function TypingBar({ result, isPeeked, isRetryResult, canRetry, allDone, 
           <Text style={[styles.label, { color: colors.text }]}>  {label}</Text>
         </Text>
         <Text style={[styles.note, { color: colors.icon }]} numberOfLines={1}>
-          {note} · {right} of {alignment.length} words
+          {right} of {alignment.length} words · {note}
         </Text>
       </View>
       {allDone && (

@@ -82,8 +82,8 @@ or not reached is `missing`, nothing is `added`. It goes through the existing `c
 - The next word has a bronze underline (a blank's line turns bronze); a wrong word a red one.
 - **Peek** works as voice: on Medium and Hard a reveal taints the chunk, which then scores every word
   missing; Easy's eye cycles show, some, all with no taint.
-- **After a chunk,** `TypingBar` sits above the keyboard, which stays up: score, "Typed practice · 8 of
-  9 words", Retry (not on a single chunk; display-only) and Next. Return acts as Next. Swiping is locked
+- **After a chunk,** `TypingBar` sits above the keyboard, which stays up: score, "8 of 9 words · Typed
+  practice", Retry (not on a single chunk; display-only) and Next. Return acts as Next. Swiping is locked
   from a chunk's first letter until its last; a Retry not yet begun is dropped on a swipe.
 - When every chunk is done the keyboard goes down. The results page (`SessionFinish` with `typed`)
   shows the score and "Typed practice", with no pass line, 90 mark, title or haptic.

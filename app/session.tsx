@@ -893,7 +893,7 @@ function StudySession() {
               {__DEV__ && (
                 <DevTypingClock
                   clock={typed.attempt?.clock}
-                  attemptsMs={session.getTypedAttemptsMs()}
+                  getAttemptsMs={session.getTypedAttemptsMs}
                   wordCount={session.verse?.text?.split(/\s+/).filter(Boolean).length ?? 0}
                 />
               )}
