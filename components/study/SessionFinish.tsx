@@ -28,9 +28,10 @@ const NEXT: Record<Difficulty, string> = {
 /**
  * The page after the last chunk: the score counts up while its line fills toward the 90% mark.
  * A pass lands with a success haptic and the finished line's highlight. Runs once, the first time
- * the page is `active`.
+ * the page is `active`. A typed session is practice: the score and "Typed practice", with no pass
+ * line, mark, title or haptic.
  */
-export function SessionFinish({ score, difficulty, reference, active, onDone, onReview, wide = false }: {
+export function SessionFinish({ score, difficulty, reference, active, onDone, onReview, wide = false, typed = false }: {
   score: number;
   difficulty: Difficulty;
   reference: string;
@@ -39,10 +40,11 @@ export function SessionFinish({ score, difficulty, reference, active, onDone, on
   onReview: () => void;
   /** A wide window (the Finish-C2 board): larger type, Done and Review chunks low right. */
   wide?: boolean;
+  typed?: boolean;
 }) {
   const colors = Colors[useColorScheme() ?? 'light'];
   const reduced = useReducedMotion();
-  const passed = score >= PASS;
+  const passed = !typed && score >= PASS;
   const progress = useSharedValue(0);
   const [shown, setShown] = useState(0);
   const [landed, setLanded] = useState(false);
@@ -86,7 +88,7 @@ export function SessionFinish({ score, difficulty, reference, active, onDone, on
     <View style={page}>
       <View style={[styles.body, wide && styles.bodyWide]}>
         <Animated.Text entering={FadeInDown.duration(Motion.expandMs)} style={[styles.eyebrow, wide && styles.eyebrowWide, { color: colors.icon }]}>
-          {reference.toUpperCase()} · {name.toUpperCase()}
+          {reference.toUpperCase()} · {name.toUpperCase()}{typed ? ' · TYPED' : ''}
         </Animated.Text>
 
         <Animated.View entering={FadeInDown.duration(Motion.expandMs).delay(Motion.staggerMs)}>
@@ -110,13 +112,17 @@ export function SessionFinish({ score, difficulty, reference, active, onDone, on
               {passed && landed && <Sweep color={colors.white} />}
             </Animated.View>
           </View>
-          <View style={[styles.mark, { left: `${PASS}%`, backgroundColor: colors.icon }]} />
-          <Text style={[styles.markLabel, { left: `${PASS}%`, color: colors.icon }]}>{PASS}</Text>
+          {!typed && <View style={[styles.mark, { left: `${PASS}%`, backgroundColor: colors.icon }]} />}
+          {!typed && <Text style={[styles.markLabel, { left: `${PASS}%`, color: colors.icon }]}>{PASS}</Text>}
         </Animated.View>
 
         <Animated.View entering={FadeInDown.duration(Motion.expandMs).delay(Motion.staggerMs * 3)} style={styles.copy}>
-          <Text accessibilityRole="header" style={[styles.title, wide && styles.titleWide, { color: colors.text }]}>{title}</Text>
-          <Text style={[styles.subtitle, wide && styles.subtitleWide, { color: colors.icon }]}>{line}</Text>
+          <Text accessibilityRole="header" style={[styles.title, wide && styles.titleWide, { color: colors.text }]}>
+            {typed ? 'Typed practice' : title}
+          </Text>
+          <Text style={[styles.subtitle, wide && styles.subtitleWide, { color: colors.icon }]}>
+            {typed ? 'Practice only · your progress stays as it is.' : line}
+          </Text>
         </Animated.View>
       </View>
 

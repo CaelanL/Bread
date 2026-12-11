@@ -1,0 +1,148 @@
+# Typing Mode
+
+Typed practice: the reader types the first letter of each word, and each letter is judged as it's
+typed. It runs on Easy, Medium and Hard like voice, counts for the streak and time studied, and never
+for mastery. The session screen, chunks, peek, Retry and the results page are voice's
+([study-session.md](study-session.md)); this doc covers what differs.
+
+## Where things live
+
+| Layer | File | Role |
+|---|---|---|
+| Setup switch | `components/study/setup/ModeSwitch.tsx`, `SetupColumn`, `StartButton`, `ProgressCard` | Mic or keyboard, "Start typing", the practice line, the dimmed progress |
+| Judging | `lib/typing/judge.ts` | The words to type, accepted keys, the scorer hand-off |
+| Clock | `lib/typing/clock.ts` | Typing time per attempt, the session total and its ceiling |
+| Saving | `lib/session-save.ts` (`planSessionSave`) | What either mode saves on finish and on X |
+| Keystrokes | `hooks/use-typing.ts` (`useTyping`) | The attempt being typed, its clock, Retry |
+| Screen | `app/session.tsx`, `components/study/typing/` | `TypingCard`, `TypingBar`, `TypingInput`, `DevTypingClock` |
+| Tests | `lib/typing/*.test.ts`, `lib/session-save.test.ts`, `supabase/tests/typing-mode.test.sql` | |
+
+The session route carries `mode=typing`. With it, the screen never touches the mic, the audio
+session or Soniox: the recorder warm-up, live standby and interruption listener return early, and the
+recording bar isn't rendered.
+
+## The setup switch
+
+`ModeSwitch` sits beside Start (`mode-voice`, `mode-typing`). The mode is remembered per verse in
+`user_verses.last_mode`, beside difficulty and chunk size ([remembered
+prefs](study-session.md#remembered-prefs)), so one verse can be saved on typing and another on voice.
+Nothing saved reads as voice. Reset Progress leaves it alone.
+
+## Judging
+
+`planTyping(chunk.text)` lists the words to type. It reads `chunk.text` (invariant 4) one whitespace
+token at a time, so a token's index is its `displayWords` index, and runs `tokenize` from
+`lib/align.ts` on each, so typed and spoken grading agree on what a word is:
+
+- An em dash, en dash or ellipsis joins two words ("world—and" is two). A hyphen or apostrophe
+  doesn't ("Beth-lehem" is one).
+- A word's letter is its first letter after folding case and accents, past quotes, apostrophes and
+  brackets ("“The" is t, "'Tis" is t, "Élie" is e).
+- Fill in by themselves, never counted: punctuation alone (a bare "—"), a word starting with a digit
+  ("3", "144,000", "10th"), a word whose letter isn't a–z, and the superscript verse numbers (they are
+  only in `displayWords`).
+
+A token shows once every word in it is judged (`revealAt`). One that fills in by itself shows when the
+word before it is judged, so trailing punctuation fills with the last word.
+
+**Keys.** `acceptInput` takes one letter a–z, either case. Anything else is ignored, not judged: digits,
+space, symbols, return, and several characters at once (paste, dictation, autocomplete). The input
+judges `onKeyPress`, one key per event, so fast typing never merges two letters; the hidden field is
+emptied after every change. Autocorrect, spell check, capitalization and suggestions are off.
+
+**Accepted keys** (`NEIGHBORS`): the letter, its left and right neighbor on the same QWERTY row, and
+for the row ends the touching key above or below.
+
+| Letter | Accepts | Letter | Accepts | Letter | Accepts |
+|---|---|---|---|---|---|
+| q | q w **a** | a | a s **q** | z | z x **a** |
+| w | q w e | s | a s d | x | z x c |
+| e | w e r | d | s d f | c | x c v |
+| r | e r t | f | d f g | v | c v b |
+| t | r t y | g | f g h | b | v b n |
+| y | t y u | h | g h j | n | b n m |
+| u | y u i | j | h j k | m | n m **k** |
+| i | u i o | k | j k l | | |
+| o | i o p | l | k l **p** | | |
+| p | o p **l** | | | | |
+
+A neighbor key counts as right and shows black. Anything else is wrong: the word turns red, shows, and
+the next word starts. There is no second try.
+
+**Score.** `typedAlignment` turns the outcomes into an alignment: right or neighbor is `correct`, wrong
+or not reached is `missing`, nothing is `added`. It goes through the existing `calculateChunkScore` and
+`calculateFinalScore`, so the formula is voice's.
+
+## On screen
+
+- **Easy:** every word in gray, turning black or red.
+- **Medium:** the chunk's frozen `displayWords` blanks (invariant 5). A word fills its own blank, drawn
+  at the word's width from the start, so nothing moves. A filled blank keeps a faint line.
+- **Hard:** an empty card with a bronze caret; words appear as they're judged.
+- The next word has a bronze underline (a blank's line turns bronze); a wrong word a red one.
+- **Peek** works as voice: on Medium and Hard a reveal taints the chunk, which then scores every word
+  missing; Easy's eye cycles show, some, all with no taint.
+- **After a chunk,** `TypingBar` sits above the keyboard, which stays up: score, "Typed practice · 8 of
+  9 words", Retry (not on a single chunk; display-only) and Next. Return acts as Next. Swiping is locked
+  from a chunk's first letter until its last; a Retry not yet begun is dropped on a swipe.
+- When every chunk is done the keyboard goes down. The results page (`SessionFinish` with `typed`)
+  shows the score and "Typed practice", with no pass line, 90 mark, title or haptic.
+
+## Typing time
+
+`lib/typing/clock.ts`, from timestamps only:
+
+- A chunk attempt's clock starts at its first letter, which adds nothing. Each later letter adds the gap
+  since the last, at most 20 s (`GAP_CAP_MS`). A clock jump back adds 0.
+- Leaving the app (AppState not `active`) adds the open gap up to then, capped, and closes it; the next
+  letter starts a new gap from nothing. So a lock, an app switch or a week away adds at most 20 s.
+- A chunk of n words is at most (n − 1) × 20 s. Time before the first letter and on the result bar
+  counts nothing.
+- Only finished attempts count, retries included (`sessionTypingMs`).
+- **Ceiling:** a session's typing time is at most `word_count × 5 s` (`CEILING_MS_PER_WORD`), the same
+  word count the row stores. Over it, the app saves exactly the ceiling, so
+  `typing_duration_ms = word_count * 5000` finds those rows; the database refuses anything larger
+  (`session_attempts_typing_ceiling`, [data-model.md](../architecture/data-model.md#session_attempts)).
+
+`DevTypingClock` shows the current chunk's time, the open gap and the session total on the session
+screen in development builds, for the device check. It goes before merge.
+
+## What a typed session saves
+
+`planSessionSave` (`lib/session-save.ts`):
+
+- Never `progress` or `last_practiced_at`, and never `updateVerseProgress`, so checkmarks, mastered,
+  engraved and review dates don't move.
+- One `session_attempts` row with `mode = 'typing'`, `typing_duration_ms`, no recording time, and the
+  pooled score as `accuracy` (stored, read by nothing). On finish, or on X with at least one finished
+  chunk; then the unfinished chunks' words count missing. X with nothing finished, or a swipe-away,
+  saves nothing, as for voice.
+- The streak counts it. Time studied adds its time. Time to Master adds its time before a voice mastery,
+  and never takes a typed row as the mastering one ([insights.md](insights.md#time-to-master-a-verse)).
+
+## Browser checks
+
+- `npm run sim -- flow typing-session`: Psalm 23:1-3 on Medium, 1-verse chunks: the switch, "Start
+  typing" and the practice line, blanks filling, the result bar, Next, X after two chunks. Then one typed
+  row with typing time inside the ceiling and no recording time, progress and `last_practiced_at`
+  unchanged, `last_mode = 'typing'` (`.maestro/scripts/typing-session.js`), and setup still reads "Start
+  typing".
+- `npm run sim -- flow typing-finish`: Easy, three letters, X (nothing saved); then Hard, All: the caret,
+  no Retry, the results page with "Typed practice" and no "passed" or "90% to pass", and one typed row.
+- `npm run sim -- shot "/dev-session?s=seed-psalm-23-1-3,medium,1,,typing" --as reader-a`: Medium blanks
+  with the keyboard up. The dev sign-in hop keeps only the first query param, so typed sessions open
+  through `/dev-session`.
+- Real device: lock mid-chunk, switch apps, leave it a minute, and watch the readout add at most 20 s
+  each.
+
+## Decisions
+
+- 2026-12-11 · Typing never counts for mastery, review or engraved; it counts for the streak and time studied · Caelan: practice only.
+- 2026-12-11 · First letter only, judged at once, no second try; neighbor keys forgiven by the table above · Modeled on Bible Memory App's mechanic, with the key map spelled out (Caelan, rounds 2 to 4).
+- 2026-12-11 · Typed words come from `tokenize`, exported unchanged · Typed and spoken agree on what a word is. Judging one key against one known letter isn't a transcription comparison (invariant 6), so it lives in `lib/typing/`.
+- 2026-12-11 · Keys are judged from `onKeyPress`, not the field's text · A change event can carry two fast letters; a key press is always one, and paste or dictation arrive as one multi-character key, which is ignored.
+- 2026-12-11 · A display token with two words ("world—and") shows once both are judged · Its blank and its colour stay one unit, as voice draws it.
+- 2026-12-11 · 20 s gap cap, leaving the app closes the gap, a 5 s per word ceiling in the app and the database · Caelan: the gap is insurance for walking away; the ceiling is a catch-all for a timing bug.
+- 2026-12-11 · `session_attempts.mode` and `user_verses.last_mode` share `voice | typing`, and voice rows keep writing NULL · A voice save stays what it was (invariant 11).
+- 2026-12-11 · Both modes save through one pure `planSessionSave` · "Typing never writes progress" is tested through the path the app runs.
+- 2026-12-11 · The practice line sits over the Start row, not under it · Sketch B's place; under it, the row would jump up as the switch is tapped.

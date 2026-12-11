@@ -61,7 +61,7 @@ column grants: grant each new column.
 Migration: `002_user_data.sql` (created), `005_user_verses_no_text.sql`
 (text column dropped), `016_sort_and_last_practiced.sql`
 (`last_practiced_at`), `021_verse_study_prefs.sql` (`last_chunk_size`,
-`last_difficulty`)
+`last_difficulty`), `20261211163837_typing_mode.sql` (`last_mode`)
 
 | Column | Type | Notes |
 |---|---|---|
@@ -75,6 +75,7 @@ Migration: `002_user_data.sql` (created), `005_user_verses_no_text.sql`
 | `last_practiced_at` | TIMESTAMPTZ | nullable; last session, full or partial, any difficulty; cleared on progress reset |
 | `last_chunk_size` | INT | nullable; last chunk size chosen on the setup screen |
 | `last_difficulty` | TEXT | nullable; `easy` \| `medium` \| `hard`; last difficulty chosen on the setup screen |
+| `last_mode` | TEXT | nullable; `voice` \| `typing`; last mode chosen on the setup screen; NULL reads as voice |
 | `deleted_at` | TIMESTAMPTZ | soft delete |
 | `updated_at` | TIMESTAMPTZ | auto-updated |
 
@@ -114,7 +115,7 @@ for the rules.
 The legacy `months` array is covered in
 [review.md](../features/review.md#legacy-months).
 
-**Study prefs** (`last_chunk_size`, `last_difficulty`, migration 021): see
+**Study prefs** (`last_chunk_size`, `last_difficulty`, migration 021; `last_mode`): see
 [study-session.md](../features/study-session.md#remembered-prefs).
 
 **Delete guard** (`20261114100000_verse_delete_guard.sql`): a `BEFORE DELETE` row trigger,
@@ -164,7 +165,7 @@ Licensing limits, eviction, `text_rev` and the known gaps:
 ### `session_attempts`
 
 Migration: `009_session_attempts.sql`, `010_add_word_count.sql`
-(`word_count`)
+(`word_count`), `20261211163837_typing_mode.sql` (`mode`, `typing_duration_ms`)
 
 | Column | Type | Notes |
 |---|---|---|
@@ -175,6 +176,12 @@ Migration: `009_session_attempts.sql`, `010_add_word_count.sql`
 | `accuracy` | DECIMAL | final session score (0–100) |
 | `recording_duration_ms` | INT | nullable; sum of all chunk recordings |
 | `word_count` | INT | nullable; verse word count at attempt time |
+| `mode` | TEXT | nullable; `voice` \| `typing`; NULL reads as voice, and voice rows still write NULL |
+| `typing_duration_ms` | INT | nullable, at least 0; a typed session's typing time ([typing.md](../features/typing.md#typing-time)) |
+
+Check `session_attempts_typing_ceiling`: `typing_duration_ms` needs a `word_count` and is at most
+`word_count × 5000`. The app clamps to exactly that, so `typing_duration_ms = word_count * 5000` finds
+the clamped rows. Old clients never send it, so they can't trip it.
 
 Indexes:
 - `idx_session_attempts_user_date (user_id, created_at DESC)` — recent

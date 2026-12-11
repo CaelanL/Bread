@@ -31,16 +31,20 @@ without a fetch. Verse text loads through `getVerseText`, keyed on
 - **Difficulty:** Easy ("All words"), Medium ("Some hidden"), Hard ("No words").
 - **Verses per chunk:** multi-verse passages only. The value opens
   `ChunkSizeModal` (a tap on 1..N-1 or "All" commits and closes); "All" sits beside it.
+- **Mode:** a mic/keyboard switch (`ModeSwitch`) beside Start. With typing on, Start reads
+  "Start typing", the line "Practice only · doesn't change your progress" sits over it, and Your
+  Progress dims. Typed practice: [typing.md](typing.md).
 - **Start session:** docked at the bottom. `handleStartSession` is the only route into
-  the session: `/session?id=<verseId>&difficulty=<d>&chunkSize=<n>`.
+  the session: `/session?id=<verseId>&difficulty=<d>&chunkSize=<n>`, plus `&mode=typing` for typed
+  practice (voice's route is unchanged).
 - The reference bubble in the bar, ⤢ and the preview text open the whole passage
   (`PassageCard`). Also `ProgressCard` and Reset Progress in ⋯.
   [Look and parts](../architecture/wide-study.md#study-setup).
 
 ### Remembered prefs
 
-Chunk size and difficulty are saved per verse in `user_verses.last_chunk_size`
-and `last_difficulty`. `savePrefs` runs on every change and again on Start.
+Chunk size, difficulty and mode are saved per verse in `user_verses.last_chunk_size`,
+`last_difficulty` and `last_mode`. `savePrefs` runs on every change and again on Start.
 `setVerseStudyPrefs` in `lib/store/index.ts` no-ops when nothing changed and
 writes fire-and-forget, so a lost write just means defaults next time. Prefs are
 shared across collections, and Reset Progress leaves them alone. Storage detail:
@@ -52,6 +56,8 @@ Restore runs once per screen open, behind `defaultsApplied`:
 2. With nothing saved, a verse with `progress.hard.completed` opens on Hard with
    the whole passage as one chunk.
 3. Everything else opens on Easy with 1-verse chunks.
+
+The mode restores the same way: the saved one, else voice.
 
 ## Session load
 
@@ -188,7 +194,9 @@ first, then peek, then the original.
 
 ## Finishing a session
 
-The final score computes only once every chunk has a result. Then the hook:
+The final score computes only once every chunk has a result. What each mode saves on finish and on
+X is decided in one place, `planSessionSave` in `lib/session-save.ts` (tests beside it); the hook
+runs it. For a voice session the hook:
 
 1. Calls `updateVerseProgress(verseId, difficulty, finalScore, true)` without
    awaiting it. A failure shows the toast "Failed to save your progress."

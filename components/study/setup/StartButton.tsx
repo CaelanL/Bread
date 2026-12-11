@@ -3,8 +3,8 @@ import { Colors, Radius, Shadows } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
-/** The full-width bronze "Start session" capsule docked at the bottom of study setup. */
-export function StartButton({ onPress }: { onPress: () => void }) {
+/** The bronze "Start session" capsule docked at the bottom of study setup; "Start typing" for typed practice. */
+export function StartButton({ onPress, typing }: { onPress: () => void; typing?: boolean }) {
   const colors = Colors[useColorScheme() ?? 'light'];
   return (
     <Pressable
@@ -12,7 +12,7 @@ export function StartButton({ onPress }: { onPress: () => void }) {
       onPress={onPress}
       style={({ pressed }) => [styles.button, { backgroundColor: colors.actionFill }, pressed && styles.pressed]}
     >
-      <Text style={[styles.text, { color: colors.white }]}>Start session</Text>
+      <Text style={[styles.text, { color: colors.white }]}>{typing ? 'Start typing' : 'Start session'}</Text>
       <IconSymbol name="arrow.right" size={18} color={colors.white} />
     </Pressable>
   );

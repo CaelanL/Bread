@@ -5,6 +5,10 @@ import { VerseCard } from '@/components/study/VerseCard';
 import { ResultCard, getScoreColor } from '@/components/study/ResultCard';
 import { RecordingBar } from '@/components/study/RecordingBar';
 import { SessionFinish } from '@/components/study/SessionFinish';
+import { DevTypingClock } from '@/components/study/typing/DevTypingClock'; // dev-readout: remove before merge
+import { TYPING_BAR_HEIGHT, TypingBar } from '@/components/study/typing/TypingBar';
+import { TypingCard } from '@/components/study/typing/TypingCard';
+import { TypingInput } from '@/components/study/typing/TypingInput';
 import { CHUNK_SIDEBAR_WIDTH, ChunkSidebar } from '@/components/study/ChunkSidebar';
 import { Collapse, listShift } from '@/components/study/setup/collapse-motion';
 import { GlassButton } from '@/components/ui/Glass';
@@ -13,6 +17,7 @@ import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useSessionDemo } from '@/hooks/use-session-demo';
 import { useStudySession } from '@/hooks/use-study-session';
+import { useTyping } from '@/hooks/use-typing';
 import { useWindowClass } from '@/hooks/use-window-class';
 import { newReportId, sendGradingReport } from '@/lib/feedback';
 import { buildGradingReport } from '@/lib/feedback/grading-report';
@@ -71,6 +76,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -170,8 +176,19 @@ function StudySession() {
     mode: typing ? 'typing' : 'voice',
   });
   const { currentIndex, setCurrentIndex } = session;
+  const typed = useTyping({
+    enabled: typing,
+    chunks: session.chunks,
+    currentIndex,
+    completedChunks: session.completedChunks,
+    getPeekedChunks: session.getPeekedChunks,
+    submitTyped: session.submitTyped,
+  });
+  const cancelTyped = typed.cancel;
 
   const [recordingState, setRecordingState] = useState<RecordingState>({ phase: 'idle' });
+  // A typed attempt counts as a take: it hides Retry and Next, and locks the sidebar.
+  const reviewState = typing ? typed.reviewState : recordingState;
   // Results already reported. A new recording is a new result, so it can be reported again.
   const [reportedResults, setReportedResults] = useState<ReadonlySet<ChunkResult>>(new Set());
   // One report id per result, kept across retries, so a lost answer can't save it twice.
@@ -220,6 +237,11 @@ function StudySession() {
   const pagesFade = useAnimatedStyle(() => ({
     opacity: interpolate(chunksHidden ? collapse.value : 1 - collapse.value, PAGE_FADE, [1, 0, 0, 1], 'clamp'),
   }));
+  // Typing: the pages and the result bar sit above the keyboard.
+  const keyboard = useReanimatedKeyboardAnimation();
+  const keyboardPad = useAnimatedStyle(() => ({
+    paddingBottom: typing ? Math.max(-keyboard.height.value, insets.bottom) : 0,
+  }));
   const headerFade = useAnimatedStyle(() => ({
     opacity: hasSidebar ? listShift(collapse.value, reduced) : 1,
   }));
@@ -266,6 +288,7 @@ function StudySession() {
   // an open connection. Closed in the background and on leaving.
   const [live] = useState(() => new LiveStandby());
   useEffect(() => {
+    if (typing) return;
     live.warm();
     const appState = AppState.addEventListener('change', (state) => {
       if (state === 'background') live.sleep();
@@ -275,11 +298,13 @@ function StudySession() {
       appState.remove();
       live.dispose();
     };
-  }, [live]);
+  }, [live, typing]);
 
   // Sweeps leftover recordings, then warms the recorder up (patched binaries,
   // permission granted). Released in the background and on leaving.
   useEffect(() => {
+    // Typing never touches the mic or the audio session.
+    if (typing) return;
     // Dev-only: when the permission read and the warm-up settle, in ms after open
     const openedAt = performance.now();
     let permissionLog = 'not read';
@@ -306,17 +331,18 @@ function StudySession() {
       void recorder.cancel();
       recorder.sleep();
     };
-  }, [recorder]);
+  }, [recorder, typing]);
 
   // A call, Siri or an AirPods disconnect mid-recording discards the attempt.
   // Native also reports these while idle; interrupt() ignores those.
   useEffect(() => {
+    if (typing) return;
     const emitter = new LegacyEventEmitter(AudioStudioModule);
     const subscription = emitter.addListener<{ isPaused?: boolean }>('onRecordingInterrupted', (event) => {
       if (event.isPaused && recorder.interrupt()) showErrorToast('Recording interrupted');
     });
     return () => subscription.remove();
-  }, [recorder]);
+  }, [recorder, typing]);
 
   const handleSubmit = useCallback(async () => {
     if (!recorder.isRecording()) return;
@@ -509,13 +535,14 @@ function StudySession() {
       if (viewableItems.length > 0) {
         const index = viewableItems[0].index;
         if (index !== undefined && index !== currentIndex) {
-          // Cancel any active recording when scrolling away
+          // Cancel any active recording, or a typed retry not yet begun, when scrolling away
           void recorder.cancel();
+          cancelTyped();
           setCurrentIndex(index);
         }
       }
     },
-    [recorder, currentIndex, setCurrentIndex]
+    [recorder, cancelTyped, currentIndex, setCurrentIndex]
   );
 
   const viewabilityConfig = {
@@ -566,6 +593,7 @@ function StudySession() {
             onDone={session.done}
             onReview={session.viewResults}
             wide={wide}
+            typed={typing}
           />
         </View>
       );
@@ -574,7 +602,7 @@ function StudySession() {
     // Regular chunk
     const {
       isCompleted, isRetrying, display, originalDisplay, isRetryResult, isPeeked, canContinue, canRetry,
-    } = session.getChunkReview(index, recordingState);
+    } = session.getChunkReview(index, reviewState);
 
     // Completion wins over the chunk's visibility override, except during Retry.
     const hideMode = hideModes.get(index);
@@ -612,6 +640,38 @@ function StudySession() {
         : `Verse ${item.verseNum}`;
 
     const cardsSide = Math.max(WIDE_CARDS.side, (pageWidth - WIDE_CARDS.max) / 2);
+
+    // Typing: the card alone. Its result, Retry and Next sit in the bar above the keyboard.
+    if (typing) {
+      const live = typed.attempt?.index === index ? typed.attempt : undefined;
+      const finished = !live && !!display;
+      const outcomes = live?.outcomes
+        ?? (display ? display.alignment.map((word) => (word.status === 'correct' ? 'right' : 'wrong')) : []);
+      return (
+        <View style={[styles.chunkContainer, wide && styles.pageWide, { width: pageWidth }]}>
+          <View style={[
+            styles.cardsArea,
+            styles.cardsTop,
+            wide && [styles.cardsWide, { top: insets.top + WIDE_CARDS.top, left: cardsSide, right: cardsSide }],
+          ]}>
+            <TypingCard
+              chunk={item}
+              plan={typed.plans[index]}
+              outcomes={outcomes}
+              finished={finished}
+              difficulty={difficulty ?? 'easy'}
+              hideMode={hideMode}
+              maskSeed={session.sessionSeed + item.verseNum}
+              verseLabel={verseLabel}
+              visibilityIcon={wordsCurrentlyShown ? 'eye' : 'eye.slash'}
+              onToggleVisibility={finished ? undefined : () => handleToggleVisibility(index)}
+              large={wide}
+            />
+          </View>
+        </View>
+      );
+    }
+
     return (
       <View style={[styles.chunkContainer, wide && styles.pageWide, { width: pageWidth }]}>
         <View style={[
@@ -744,7 +804,9 @@ function StudySession() {
       ))}
     </View>
   );
-  const sidebarLocked = recordingState.phase !== 'idle' && !session.showResults;
+  const sidebarLocked = reviewState.phase !== 'idle' && !session.showResults;
+  // Typing locks swiping once a chunk's first letter is in, as a take does.
+  const swipeLocked = typing ? !!typed.attempt?.outcomes.length : recordingState.phase !== 'idle';
 
   // One tree for every window class, so a fold or rotation never remounts the list or the mic.
   return (
@@ -761,7 +823,7 @@ function StudySession() {
             reference={reference}
             subtitle={`${(difficulty ?? 'easy')[0].toUpperCase()}${(difficulty ?? 'easy').slice(1)} · ${session.chunks.length} chunks`}
             rows={session.chunks.map((chunk, index) => {
-              const review = session.getChunkReview(index, recordingState);
+              const review = session.getChunkReview(index, reviewState);
               return {
                 label: chunk.verseNumEnd ? `Verses ${chunk.verseNum}-${chunk.verseNumEnd}` : `Verse ${chunk.verseNum}`,
                 text: review.originalDisplay && chunk.text,
@@ -799,6 +861,7 @@ function StudySession() {
         {/* Swipeable Chunks. A new page width remounts the list on its current chunk: a paging list keeps
             its old offset, and the stale offset would read as a swipe to another chunk (cancelling a take).
             The list is always exactly one page wide, even while its pane slides, so iOS never clamps that offset. */}
+        <Animated.View style={[styles.container, keyboardPad]}>
         <Animated.View style={[styles.container, pagesFade]}>
           <FlatList
             style={[styles.list, { width: pageWidth }]}
@@ -810,7 +873,8 @@ function StudySession() {
             horizontal
             pagingEnabled
             showsHorizontalScrollIndicator={false}
-            scrollEnabled={recordingState.phase === 'idle' || session.showResults}
+            scrollEnabled={!swipeLocked || session.showResults}
+            keyboardShouldPersistTaps="handled"
             onViewableItemsChanged={onViewableItemsChanged}
             viewabilityConfig={viewabilityConfig}
             initialScrollIndex={currentIndex > 0 ? currentIndex : undefined}
@@ -821,7 +885,47 @@ function StudySession() {
             })}
           />
         </Animated.View>
+        {typing && currentIndex < session.chunks.length && (() => {
+          const review = session.getChunkReview(currentIndex, reviewState);
+          return (
+            <>
+              {/* dev-readout: remove before merge */}
+              {__DEV__ && (
+                <DevTypingClock
+                  clock={typed.attempt?.clock}
+                  attemptsMs={session.getTypedAttemptsMs()}
+                  wordCount={session.verse?.text?.split(/\s+/).filter(Boolean).length ?? 0}
+                />
+              )}
+              <View style={styles.typingBarSlot}>
+                {review.canContinue && review.display && (
+                  <TypingBar
+                    result={review.display}
+                    isPeeked={review.isPeeked}
+                    isRetryResult={review.isRetryResult}
+                    canRetry={review.canRetry}
+                    allDone={session.allChunksCompleted}
+                    onRetry={typed.retry}
+                    onNext={session.goToNext}
+                    onExit={session.done}
+                  />
+                )}
+              </View>
+            </>
+          );
+        })()}
+        </Animated.View>
+        {typing && (
+          <TypingInput
+            focused={currentIndex < session.chunks.length && (!!typed.attempt || !session.allChunksCompleted)}
+            onLetter={typed.press}
+            onReturn={() => {
+              if (session.getChunkReview(currentIndex, reviewState).canContinue) session.goToNext();
+            }}
+          />
+        )}
 
+{!typing && (
         <RecordingBar
           phase={devDemo.recording ? 'recording' : recordingState.phase}
           showMic={currentIndex < session.chunks.length && !session.completedChunks.has(currentIndex)}
@@ -831,6 +935,7 @@ function StudySession() {
           onSubmit={handleSubmit}
           lowRight={wide}
         />
+        )}
       </Animated.View>
 
       {wide && (
@@ -892,6 +997,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 12,
   },
+  cardsTop: { justifyContent: 'flex-start' },
+  typingBarSlot: { height: TYPING_BAR_HEIGHT },
   controlsContainer: {
     paddingHorizontal: 20,
     paddingBottom: 40,

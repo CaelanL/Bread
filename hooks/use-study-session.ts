@@ -18,7 +18,7 @@ import { planSessionSave } from '@/lib/session-save';
 import { showErrorToast } from '@/lib/toast';
 import { getChunkReview, saveChunkResult, scoredAlignments, type ChunkResults } from '@/lib/transcription/chunk-results';
 import type { RecordingState, RecordingSubmission } from '@/lib/transcription/recording-controls';
-import { scoreRecording } from '@/lib/transcription/score-recording';
+import { scoreRecording, type RecordingScore } from '@/lib/transcription/score-recording';
 
 interface UseStudySessionOptions {
   verseId: string;
@@ -60,6 +60,9 @@ interface UseStudySessionReturn {
 
   // Recording result handler
   processRecording: (submission: RecordingSubmission, isPeeked: boolean) => Promise<void>;
+  submitTyped: (index: number, result: RecordingScore, typedMs: number, isPeeked: boolean) => void;
+  /** Typed: every finished attempt's time so far (the dev readout). */
+  getTypedAttemptsMs: () => readonly number[];
 
   // Refs
   flatListRef: React.RefObject<FlatList | null>;
@@ -149,6 +152,7 @@ export function useStudySession({
     getChunkReview(chunkResults, index, currentIndex, chunks.length, recording);
 
   const getPeekedChunks = useCallback(() => peekedChunksRef.current, []);
+  const getTypedAttemptsMs = useCallback(() => typedAttemptsRef.current, []);
 
   // Replace the set so submit can retain the exact reveal state at the tap.
   const peekChunk = useCallback((index: number) => {
@@ -171,6 +175,28 @@ export function useStudySession({
   const saveBase = useCallback((sessionVerse: SavedVerse) => ({
     mode, verse: sessionVerse, difficulty, chunkSize, chunks, typedAttemptsMs: typedAttemptsRef.current,
   }), [mode, difficulty, chunkSize, chunks]);
+
+  // A chunk's result, from either mode: stored, a pass felt, and the session saved once every chunk has one.
+  const applyResult = useCallback((index: number, result: RecordingScore, isPeeked: boolean, recordingDurationMs: number) => {
+    const nextResults = saveChunkResult(chunkResults, index, result, isPeeked);
+    setChunkResults(nextResults);
+    if (result.scored && !isPeeked && result.display.score >= 90 && process.env.EXPO_OS === 'ios') {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    }
+
+    if (result.scored && nextResults.size === chunks.length && !savedAttemptRef.current) {
+      savedAttemptRef.current = true;
+      if (verse) {
+        persist(planSessionSave({
+          ...saveBase(verse),
+          ending: 'finish',
+          alignments: scoredAlignments(nextResults),
+          recordingDurationMs,
+        }));
+      }
+      setShowResults(true);
+    }
+  }, [chunks, chunkResults, verse, persist, saveBase]);
 
   const processRecording = useCallback(async (
     { index, isRetry, recording, liveSession, isCurrent }: RecordingSubmission,
@@ -197,26 +223,14 @@ export function useStudySession({
 
     // Count only recitations that produced a transcript and were kept.
     setTotalRecordingDurationMs((prev) => prev + durationMs);
+    applyResult(index, result, isPeeked, totalRecordingDurationMs + durationMs);
+  }, [chunks, totalRecordingDurationMs, applyResult]);
 
-    const nextResults = saveChunkResult(chunkResults, index, result, isPeeked);
-    setChunkResults(nextResults);
-    if (result.scored && !isPeeked && result.display.score >= 90 && process.env.EXPO_OS === 'ios') {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    }
-
-    if (result.scored && nextResults.size === chunks.length && !savedAttemptRef.current) {
-      savedAttemptRef.current = true;
-      if (verse) {
-        persist(planSessionSave({
-          ...saveBase(verse),
-          ending: 'finish',
-          alignments: scoredAlignments(nextResults),
-          recordingDurationMs: totalRecordingDurationMs + durationMs,
-        }));
-      }
-      setShowResults(true);
-    }
-  }, [chunks, chunkResults, verse, totalRecordingDurationMs, persist, saveBase]);
+  // A typed attempt is finished. Its time counts, retries included; voice's recording time stays 0.
+  const submitTyped = useCallback((index: number, result: RecordingScore, typedMs: number, isPeeked: boolean) => {
+    typedAttemptsRef.current.push(typedMs);
+    applyResult(index, result, isPeeked, 0);
+  }, [applyResult]);
 
   // Navigation actions
   const goToNext = useCallback(() => {
@@ -289,6 +303,8 @@ export function useStudySession({
     done,
     saveAndExit,
     processRecording,
+    submitTyped,
+    getTypedAttemptsMs,
     flatListRef,
   };
 }

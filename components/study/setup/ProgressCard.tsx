@@ -12,6 +12,8 @@ import { ProgressInfoButton, ProgressInfoModal } from '@/components/study/Progre
 
 interface ProgressCardProps {
   progress: VerseProgress;
+  /** Typing practice is on: none of this changes. */
+  dimmed?: boolean;
 }
 
 type Difficulty = 'easy' | 'medium' | 'hard';
@@ -22,7 +24,7 @@ const difficultyLabels: Record<Difficulty, string> = {
   hard: 'Hard',
 };
 
-export function ProgressCard({ progress }: ProgressCardProps) {
+export function ProgressCard({ progress, dimmed }: ProgressCardProps) {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? 'light'];
   const isDark = colorScheme === 'dark';
@@ -58,7 +60,7 @@ export function ProgressCard({ progress }: ProgressCardProps) {
   const progressFraction = Math.min(passCount / ENGRAVED_THRESHOLD, 1);
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, dimmed && styles.dimmed]}>
       <View style={styles.titleRow}>
         <Text style={[styles.title, { color: colors.text }]}>Your Progress</Text>
         <ProgressInfoButton onPress={() => setInfoModalVisible(true)} />
@@ -156,6 +158,7 @@ export function ProgressCard({ progress }: ProgressCardProps) {
 }
 
 const styles = StyleSheet.create({
+  dimmed: { opacity: 0.45 },
   container: {
     gap: 10,
   },

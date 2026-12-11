@@ -1,5 +1,6 @@
 import { ChunkRow } from '@/components/study/setup/ChunkRow';
 import { DifficultySwitcher } from '@/components/study/setup/DifficultySwitcher';
+import { ModeSwitch } from '@/components/study/setup/ModeSwitch';
 import type { PassageOrigin } from '@/components/study/setup/PassageCard';
 import { ProgressCard } from '@/components/study/setup/ProgressCard';
 import { StartButton } from '@/components/study/setup/StartButton';
@@ -10,13 +11,14 @@ import type { StudySetup } from '@/hooks/use-study-setup';
 import { useAppStore } from '@/lib/store';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ComponentProps } from 'react';
-import { ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import type Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-// Docked Start height. Used to reserve scroll padding so content can
-// scroll fully past it without being hidden under it.
+// Docked Start height, and the practice line over it with typing on. Used to reserve scroll padding
+// so content can scroll fully past it without being hidden under it.
 const START_BUTTON_HEIGHT = 56;
+const PRACTICE_LINE_HEIGHT = 26;
 
 /**
  * Study setup as one column, in the phone's order: the preview, Difficulty, Your Progress, Verses per
@@ -39,8 +41,9 @@ export function SetupColumn({ setup, previewLines, paddingTop, side = 20, onOpen
   const insets = useSafeAreaInsets();
   // With verses hidden, the text shows only in the expanded view.
   const hideVerseText = useAppStore((state) => state.hideVerseText);
-  const { verse, verseText, textLoading, difficulty, chunkSize, totalVerses } = setup;
+  const { verse, verseText, textLoading, difficulty, chunkSize, totalVerses, mode } = setup;
   if (!verse) return null;
+  const typing = mode === 'typing';
 
   return (
     <View style={styles.container}>
@@ -48,7 +51,7 @@ export function SetupColumn({ setup, previewLines, paddingTop, side = 20, onOpen
         style={styles.container}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingTop, paddingHorizontal: side, paddingBottom: insets.bottom + START_BUTTON_HEIGHT + 32 },
+          { paddingTop, paddingHorizontal: side, paddingBottom: insets.bottom + START_BUTTON_HEIGHT + PRACTICE_LINE_HEIGHT + 32 },
         ]}
         showsVerticalScrollIndicator={false}
         onScroll={onScroll}
@@ -63,7 +66,7 @@ export function SetupColumn({ setup, previewLines, paddingTop, side = 20, onOpen
           textStyle={previewTextStyle}
         />
         <DifficultySwitcher value={difficulty} onChange={setup.pickDifficulty} />
-        <ProgressCard progress={verse.progress} />
+        <ProgressCard progress={verse.progress} dimmed={typing} />
         {totalVerses > 1 && (
           <ChunkRow
             chunkSize={chunkSize}
@@ -83,7 +86,15 @@ export function SetupColumn({ setup, previewLines, paddingTop, side = 20, onOpen
       />
 
       <View style={[styles.startDock, { left: side, right: side, bottom: Math.max(insets.bottom - 8, 4) }]} pointerEvents="box-none">
-        <StartButton onPress={setup.handleStartSession} />
+        {typing && (
+          <Text style={[styles.practiceLine, { color: colors.icon }]}>Practice only · doesn&apos;t change your progress</Text>
+        )}
+        <View style={styles.startRow}>
+          <ModeSwitch value={mode} onChange={setup.pickMode} />
+          <View style={styles.container}>
+            <StartButton onPress={setup.handleStartSession} typing={typing} />
+          </View>
+        </View>
       </View>
     </View>
   );
@@ -104,5 +115,15 @@ const styles = StyleSheet.create({
   },
   startDock: {
     position: 'absolute',
+  },
+  startRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  practiceLine: {
+    fontSize: 13,
+    lineHeight: 18,
+    textAlign: 'center',
+    marginBottom: PRACTICE_LINE_HEIGHT - 18,
   },
 });
