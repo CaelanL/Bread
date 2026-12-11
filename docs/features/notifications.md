@@ -44,16 +44,24 @@ timezone with `Intl`. A user matches when:
 3. `*_last_fired_local_date` is earlier than today's local date.
 4. In-progress only: `last_foregrounded_at` is at least 24h old.
 
-Each matched user runs in a try/catch, so one bad row can't stop the pass.
+Rule 3 is only a cheap skip. Each matched user runs in a try/catch, so one bad row can't
+stop the pass, and its first step is `claimDay` in `sources/_shared.ts`: one conditional
+update that sets the source's `*_last_fired_local_date` to the local date the match
+computed, where the stored date is null or earlier, and returns the row. Only a caller that
+gets the row back goes on. Postgres re-checks the condition after waiting on the row lock,
+so of two callers in the same minute exactly one wins, and the other sends and logs
+nothing. The same claim stops a second send on the repeated hour at DST fall-back. Tested
+against the local database in `tests/notification-claim.test.mjs`.
 
-| Outcome | `notification_log.status` | Stamps last-fired |
-|---|---|---|
-| Nothing to send | `skipped-empty`, no body | Yes |
-| No device tokens | `skipped-empty`, with body | Yes |
-| At least one token accepted | `sent` per token, with `expo_ticket` | Yes |
-| Every token failed | `token-error` or `send-error` per token | No |
+| Outcome, after the claim | `notification_log.status` |
+|---|---|
+| Nothing to send | `skipped-empty`, no body |
+| No device tokens | `skipped-empty`, with body |
+| At least one token accepted | `sent` per token, with `expo_ticket` |
+| Every token failed | `token-error` or `send-error` per token |
 
-The stamp stops double sends on the repeated hour at DST fall-back and on cron over-fire.
+A claim is never undone, so a failed send, or a read that errors after the claim, isn't
+retried that day.
 
 ## Tables
 
@@ -183,7 +191,8 @@ waits for `replayColdStartTap`, which `app/_layout.tsx` calls once authenticated
 
 Migration 017 schedules its call to the hosted URL. `supabase/seed.sql` unschedules that job,
 so a local database never calls prod and no push fires by itself. `supabase/config.toml` puts
-a local-only `cron_secret` in Vault so 017 can apply.
+a local-only `cron_secret` in Vault so 017 can apply. The release never copies it to prod
+([release.md](../architecture/release.md#what-lives-outside-the-repo)).
 
 ## Sharp edges
 
@@ -237,3 +246,4 @@ a local-only `cron_secret` in Vault so 017 can apply.
 - 2026-04-29 · Match in TypeScript, loading all enabled rows · Simple at this size. Move to a `SECURITY DEFINER` RPC at a few thousand rows.
 - 2026-04-30 · In-progress gets the same cadence picker as reviews · UI parity. Column defaults keep the Monday behavior for rows that never choose.
 - 2026-11-05 · A device's token belongs to the account signed in on it now: `register_device_token` takes the row on every sync, and sign-out deletes it · RLS blocked the client upsert from moving another user's row, and the cache skipped it anyway. The server-side takeover still works if the app dies mid sign-out. One RPC per foreground is cheap at Bread's size.
+- 2026-12-10 · The sender claims a user's day with one conditional update before it sends, and never un-claims it · Read, send, then stamp let two callers in the same second both send, and users got 2-3 copies per phone. The retry a total failure was meant to get never fired, because the next pass is a minute later and the match needs the exact minute.
