@@ -2,11 +2,11 @@
 Bread (codebase and folder name `biblemem`, GitHub `CaelanL/Bread`) is a Bible memorization app, live on the [App Store](https://apps.apple.com/app/id6757946016). Users add verses, organize them into collections, then recite out loud. The app transcribes the recording with Soniox, aligns it against the verse on the device, and scores it. 90% completes a difficulty, Hard means mastered, and 10 passed spaced reviews means engraved. Say "Bread" in anything a user reads.
 
 ## Map
-- Stack: Expo SDK 54, React Native 0.81, React 19, TypeScript strict, Expo Router 6, Zustand 5, `react-native-reanimated` 4, Supabase (Postgres, Auth, Edge Functions in Deno). iOS is what ships. Android and web run but aren't released.
-- `app/` — screens and routes. `components/` — UI, grouped by area, `ui/` holds shared primitives. `hooks/` — `use-study-session.ts`, `use-recording.ts` and others. `constants/theme.ts` — tokens.
+- Stack: Expo SDK 58, React Native 0.88, React 19, TypeScript 6 strict, Expo Router 58, Zustand 5, `react-native-reanimated` 4, Supabase (Postgres, Auth, Edge Functions in Deno). iOS is what ships, minimum iOS 16.4. Android and web run but aren't released.
+- `app/` — screens and routes. `components/` — UI, grouped by area, `ui/` holds shared primitives. `hooks/` — `use-study-session.ts` and others. `constants/theme.ts` — tokens.
 - `lib/` — `store/` (Zustand, mastery), `api/` (Bible, recording, stats), `storage/`, `auth/`, `notifications/`, `transcription/`, `bible/`, `collections/` (curated catalog, import, icons, savers), `feedback/` (reports and their payload), `votm/` (monthly schedule), `intro/` (dormant video player), plus `align.ts` and `study-chunks.ts`. Co-locate new code with its feature. A new file here must start with `// lib-ok: <reason>`.
 - `supabase/` — `migrations/`, `functions/` (`bible`, `process-recording`, `transcription-token`, `send-notifications`, `invite-handoff`, `delete-feedback-photos`), `tests/` (pgTAP), `seed.sql`, `database.types.ts` (generated). `scripts/` — kit tools. `.eas/workflows/` — deploy.
-- Old code comments and migrations cite `CLAUDE.md` invariants, which are the numbered list below, and `docs/features/<change>.md` files that no longer exist. Look in the area doc or git history instead.
+- Old comments and migrations cite `CLAUDE.md` invariants (the numbered list below) and `docs/features/<change>.md` files that no longer exist: look in the area doc or git history.
 
 **Docs: read the matching one before touching that area.**
 
@@ -33,18 +33,19 @@ Bread (codebase and folder name `biblemem`, GitHub `CaelanL/Bread`) is a Bible m
 | Store, hydration, what's persisted, offline | `docs/architecture/sync-and-storage.md` |
 | Screens, tabs, modals, deep links | `docs/architecture/navigation-and-routing.md` |
 | Tokens, dark mode, fonts, `components/ui` | `docs/architecture/theming-and-ui.md` |
+| Wide windows: iPhone Duo, iPad, rail | `docs/architecture/window-layouts.md` |
 | Release, EAS, OTA | `docs/architecture/release.md` |
 
 ## Run and check
-- `npm start` — the app against the local DB; it refuses to start on a non-local database, and starts the local DB if it isn't answering. `npm run ios`, `npm run android`, `npm run web`.
+- `npm start` — the app against the local DB: it refuses a non-local database, and starts the local DB if it isn't answering. `npm run ios`, `npm run android`, `npm run web`.
 - `npm run db:start`, `db:stop`, `db:reset`, `db:status`, `db:env`, `db:types`, `db:destroy` — the local Supabase for this folder. `npm run test:db` — database tests alone.
 - `node scripts/db.mjs phone` — lets a development build on a real iPhone on the same Wi-Fi use the local database (the native runtime only listens on 127.0.0.1). Leave it running, then `npm start` in another terminal. Ctrl-C puts `.env.local` back.
 - `npm run check` before calling anything done; `npm run check:fast` while iterating. `npm test` — unit tests alone.
-- If the DB won't start, or anything else in the local setup breaks, run `npm run doctor`. Never start Docker or another runtime by hand.
-- `npm run sim -- shot <route> [--as <seed user>]` — screenshots of the local app in the simulator, to `.expo/sim-shots/`. Each area doc's "Browser checks" list runs this way, since Bread has no browser flows.
-- `npm run sim -- flow <name> [<name>...]` — runs Maestro flows from `.maestro/` (taps, typing, iOS permission prompts) against the local DB. Name every flow you need in one command: they share one startup, so each extra flow costs only its own run. A flow with `tags: [fresh-seed]` in its header gets `npm run db:reset` right before it, so don't reset by hand before flows; tag a flow that needs seed data other flows change. Ends with pass or fail and the time for each flow, and screenshots under `.expo/sim-shots/flows/<flow>/`. Needs Maestro (`curl -fsSL "https://get.maestro.mobile.dev" | bash`). Run only the flows that cover your change; `flow all --first-review` (about 45 minutes) is the reviewer's, once per feature, and refuses without the flag.
-- `npx tsx scripts/grading-audit/run.ts` — replays correct recitations of every bundled KJV verse (and any local licensed sample) through the grader, one pass per way an engine can write a correct recitation. Options and the voice and fetch tools are in `scripts/grading-audit/run.ts`. Regression cases: `lib/__tests__/grading-audit.test.ts`.
-- Local seed users are described at the top of `supabase/seed.sql`. They exist only on local databases. Before giving Caelan a login, sign in with it.
+- If the DB won't start or anything else in the local setup breaks, run `npm run doctor`. Never start Docker or another runtime by hand.
+- `npm run sim -- shot <route> [--as <seed user>]` — screenshots of the local app in the simulator, to `.expo/sim-shots/`. Each area doc's "Browser checks" list runs this way (Bread has no browser flows).
+- `npm run sim -- flow <name> [<name>...]` — runs Maestro flows from `.maestro/` (taps, typing, iOS permission prompts) against the local DB. Name every flow you need in one command: they share one startup. A flow with `tags: [fresh-seed]` in its header gets `npm run db:reset` right before it, so don't reset by hand before flows; tag a flow that needs seed data other flows change. Prints pass or fail and the time per flow; screenshots go to `.expo/sim-shots/flows/<flow>/`. Needs Maestro (`curl -fsSL "https://get.maestro.mobile.dev" | bash`). Run only the flows that cover your change; `flow all --first-review` (about 45 minutes) is the reviewer's, once per feature, and refuses without the flag.
+- `npx tsx scripts/grading-audit/run.ts` — replays correct recitations of every bundled KJV verse (and any local licensed sample) through the grader, one pass per way an engine can write a correct recitation. Options and the voice and fetch tools are in that file. Regression cases: `lib/__tests__/grading-audit.test.ts`.
+- Local seed users, on local databases only, are described at the top of `supabase/seed.sql`. Before giving Caelan a login, sign in with it.
 - Supabase CLI: run `direnv exec . supabase <cmd>` from agent shells, so it gets `SUPABASE_ACCESS_TOKEN` from `.envrc`. Never run `supabase login`. Never print or commit `.envrc`.
 
 ## Rules
@@ -83,7 +84,7 @@ Bread (codebase and folder name `biblemem`, GitHub `CaelanL/Bread`) is a Bible m
 - Translation is an account setting and a verse is one row per reference, in that translation. No per-verse or per-collection translation. See `docs/architecture/bible-versions.md`.
 - Only public-domain translations are bundled in the app. Licensed text is fetched, and held only in the server cache and in memory. See `docs/architecture/bible-api-and-caching.md`.
 - Don't gate work on "wait for production data". Bread is small, so ship reasonable-default constants and name the knob to turn if scale ever matters.
-- Merges ship through EAS: JS over the air, native changes through the App Store (`.eas/workflows/deploy.yml`). Anything in the fingerprint counts as native, including `package.json` "scripts": changing one makes the next merge do a full build and store submit, and live updates stop until that build ships. See `docs/architecture/release.md`.
+- Merges ship through EAS: JS over the air, native changes through the App Store (`.eas/workflows/deploy.yml`). Anything in the fingerprint counts as native, `patches/` included (`fingerprint.config.js` skips `package.json` "scripts"): changing it makes the next merge do a full build and store submit, and live updates stop until that build ships. See `docs/architecture/release.md`.
 
 ## Review checklist
 - A migration is safe under old client + new schema (invariant 11), and a new table has access-rule tests in `supabase/tests/`.

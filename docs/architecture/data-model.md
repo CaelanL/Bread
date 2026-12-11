@@ -351,7 +351,8 @@ would call a hosted URL.
 area. `catalog.test.sql`: every public table has RLS on; no `SECURITY DEFINER`
 function is open to clients unless allowlisted, and each pins `search_path`; no
 "Service role can manage" policy; `auth.uid()` only in a sub-select; no duplicate indexes; every user FK cascades or sets
-null. `access.test.sql`: one reader can't reach another's data.
+null. `access.test.sql`: one reader can't reach another's data. `npm run check` then runs
+`tests/notification-claim.test.mjs` with `CLAIM_TEST_NEEDS_DB=1`: no database fails it, not skips.
 
 **Prod.** Migrations reach prod only through `npm run release`, which
 also re-dates new files to sort after prod's newest. See
