@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { tokenize } from '@/lib/align';
 import { calculateChunkScore, parseVerseIntoChunks } from '@/lib/study-chunks';
 import type { SavedVerse } from '@/lib/storage';
-import { acceptInput, judge, NEIGHBORS, planTyping, typedAlignment, type Outcome } from './judge';
+import { acceptInput, displayPieces, judge, NEIGHBORS, planTyping, typedAlignment, type Outcome } from './judge';
 
 const letters = (text: string) => planTyping(text).words.map((w) => w.letter).join('');
 
@@ -100,6 +100,30 @@ describe('planTyping', () => {
   });
 });
 
+describe('displayPieces', () => {
+  const plan = planTyping('the world—and all');
+  const shown = (outcomes: Outcome[]) =>
+    displayPieces(plan, outcomes, false, 1, 'world—and').map((p) => [p.text, p.revealed, p.wrong, p.next]);
+
+  it('shows and colors each word joined by a dash on its own', () => {
+    assert.deepEqual(shown(['right']), [['world—', false, false, true], ['and', false, false, false]]);
+    assert.deepEqual(shown(['right', 'right']), [['world—', true, false, false], ['and', false, false, true]]);
+    assert.deepEqual(shown(['right', 'right', 'wrong']), [['world—', true, false, false], ['and', true, true, false]]);
+    assert.deepEqual(shown(['right', 'wrong', 'neighbor']), [['world—', true, true, false], ['and', true, false, false]]);
+  });
+
+  it('keeps a verse number with its word and a word with no letter to type whole', () => {
+    const numbered = planTyping('He maketh me');
+    assert.deepEqual(displayPieces(numbered, [], false, 0, '²He').map((p) => p.text), ['²He']);
+    const dashed = planTyping('and — sealed');
+    assert.deepEqual(displayPieces(dashed, ['right'], false, 1, '—').map((p) => [p.text, p.revealed]), [['—', true]]);
+  });
+
+  it('shows the whole word when finished', () => {
+    assert.ok(displayPieces(plan, [], true, 1, 'world—and').every((p) => p.revealed && !p.next));
+  });
+});
+
 describe('typedAlignment', () => {
   it('scores right and neighbor as correct, wrong and unreached as missing, with nothing added', () => {
     const plan = planTyping('one two three four five six seven eight nine');
@@ -121,6 +145,18 @@ describe('every bundled KJV verse', () => {
       assert.ok(plan.words.length > 0, `${reference} has nothing to type`);
       assert.equal(plan.words.length + plan.skipped, tokenize(text).length, reference);
       assert.equal(plan.revealAt.length, text.split(/\s+/).filter(Boolean).length, reference);
+    }
+  });
+
+  it('splits every display word into one piece per typed word', () => {
+    for (const [reference, text] of Object.entries(kjv)) {
+      const plan = planTyping(text);
+      text.split(/\s+/).filter(Boolean).forEach((token, d) => {
+        const words = plan.revealAt[d] - (d > 0 ? plan.revealAt[d - 1] : 0);
+        const pieces = displayPieces(plan, [], false, d, token);
+        assert.equal(pieces.length, Math.max(1, words), `${reference}: ${d}`);
+        assert.equal(pieces.map((p) => p.text).join(''), token, reference);
+      });
     }
   });
 });

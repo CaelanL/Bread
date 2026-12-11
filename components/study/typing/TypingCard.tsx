@@ -2,7 +2,7 @@ import { IconSymbol } from '@/components/ui/icon-symbol';
 import { Colors, Radius, withAlpha } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { maskDisplayWords, type Chunk, type Difficulty, type HideMode } from '@/lib/study-chunks';
-import type { Outcome, TypingPlan } from '@/lib/typing/judge';
+import { displayPieces, type Outcome, type TypingPlan } from '@/lib/typing/judge';
 import { useEffect, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 
@@ -37,7 +37,6 @@ export function TypingCard({
   const shown = finished || hideMode === 'show';
   const empty = !shown && (difficulty === 'hard' || hideMode === 'all');
   const words = !finished && hideMode === 'some' ? maskDisplayWords(chunk.displayWords, 'some', maskSeed) : chunk.displayWords;
-  const wrong = new Set(plan.words.filter((_, i) => outcomes[i] === 'wrong').map((w) => w.display));
   const next = finished ? -1 : plan.words[cursor]?.display ?? -1;
 
   // Keep the next word in view as a long chunk is typed.
@@ -62,22 +61,30 @@ export function TypingCard({
       >
         <View testID="typing-card-text" style={[styles.words, { columnGap: (large ? 7 : 5) * fontScale }]}>
           {words.map((word, d) => {
-            const revealed = finished || cursor >= plan.revealAt[d];
-            if (empty && !revealed) return null;
-            const blank = !revealed && word.isBlank && !shown;
-            const color = revealed
-              ? wrong.has(d) ? colors.error : colors.text
-              : blank ? 'transparent' : withAlpha(colors.text, 0.32);
-            const line = wrong.has(d) && revealed ? colors.error
-              : d === next ? colors.tint
-              : blank || (revealed && chunk.displayWords[d].isBlank && difficulty === 'medium') ? withAlpha(colors.text, revealed ? 0.15 : 0.4)
-              : undefined;
+            const pieces = displayPieces(plan, outcomes, finished, d, word.text);
+            if (empty && !pieces[0].revealed) return null;
+            const filled = pieces.every((p) => p.revealed) && chunk.displayWords[d].isBlank;
             return (
-              <View key={d} testID={revealed && chunk.displayWords[d].isBlank ? 'typing-word-filled' : undefined} onLayout={(e) => { wordY.current[d] = e.nativeEvent.layout.y; }}>
-                <Text style={[styles.word, large && styles.wordLarge, word.isBlank && difficulty === 'medium' && styles.blankWord, { color }]}>
-                  {word.text}
-                </Text>
-                {line && <View pointerEvents="none" style={[styles.line, d === next && styles.lineNext, { backgroundColor: line }]} />}
+              <View key={d} testID={filled ? 'typing-word-filled' : undefined} style={styles.token} onLayout={(e) => { wordY.current[d] = e.nativeEvent.layout.y; }}>
+                {pieces.map((piece, k) => {
+                  if (empty && !piece.revealed) return null;
+                  const blank = !piece.revealed && word.isBlank && !shown;
+                  const color = piece.revealed
+                    ? piece.wrong ? colors.error : colors.text
+                    : blank ? 'transparent' : withAlpha(colors.text, 0.32);
+                  const line = piece.wrong && piece.revealed ? colors.error
+                    : piece.next ? colors.tint
+                    : blank || (piece.revealed && chunk.displayWords[d].isBlank && difficulty === 'medium') ? withAlpha(colors.text, piece.revealed ? 0.15 : 0.4)
+                    : undefined;
+                  return (
+                    <View key={k}>
+                      <Text style={[styles.word, large && styles.wordLarge, word.isBlank && difficulty === 'medium' && styles.blankWord, { color }]}>
+                        {piece.text}
+                      </Text>
+                      {line && <View pointerEvents="none" style={[styles.line, piece.next && styles.lineNext, { backgroundColor: line }]} />}
+                    </View>
+                  );
+                })}
               </View>
             );
           })}
@@ -105,6 +112,7 @@ const styles = StyleSheet.create({
   badgeText: { fontSize: 14, fontWeight: '600' },
   scroll: { flexGrow: 0, flexShrink: 1 },
   words: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', paddingBottom: 4 },
+  token: { flexDirection: 'row' },
   word: { fontSize: 19, lineHeight: LINE },
   wordLarge: { fontSize: 25, lineHeight: 40 },
   blankWord: { fontWeight: '600' },

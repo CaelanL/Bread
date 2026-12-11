@@ -77,3 +77,39 @@ export function typedAlignment(words: TypedWord[], outcomes: readonly (Outcome |
       : { word, status: 'missing', expected: word };
   });
 }
+
+/** A piece of a display word holding one typed word (and the punctuation after it), shown and colored on its own. */
+export interface Piece {
+  text: string;
+  revealed: boolean;
+  wrong: boolean;
+  next: boolean;
+}
+
+/**
+ * A display word split at each typed word in it, so "world—and" shows "world—" once its w is typed and
+ * a wrong a colors only "and". If a word can't be found in the text, the whole word is one piece.
+ */
+export function displayPieces(
+  plan: TypingPlan, outcomes: readonly Outcome[], finished: boolean, display: number, text: string,
+): Piece[] {
+  const cursor = finished ? plan.words.length : outcomes.length;
+  const first = display > 0 ? plan.revealAt[display - 1] : 0;
+  const end = plan.revealAt[display];
+  const piece = (from: number, to: number, start: number, stop?: number): Piece => ({
+    text: text.slice(start, stop),
+    revealed: cursor >= to,
+    wrong: outcomes.slice(from, to).includes('wrong'),
+    next: !finished && cursor >= from && cursor < to,
+  });
+  if (first === end) return [piece(first, end, 0)];
+  const starts = [0];
+  let from = 0;
+  for (let i = first; i < end; i++) {
+    const at = text.indexOf(plan.words[i].word, from);
+    if (at < 0) return [piece(first, end, 0)];
+    if (i > first) starts.push(at);
+    from = at + plan.words[i].word.length;
+  }
+  return starts.map((start, k) => piece(first + k, first + k + 1, start, starts[k + 1]));
+}

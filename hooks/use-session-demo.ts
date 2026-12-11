@@ -17,7 +17,8 @@ const wrongFor = (expected: string) => ['q', 'm'].find((c) => c !== expected && 
  * (with `rec`, the chunk after it),
  * `finish` then shows the results page, `closed` starts with the chunk sidebar hidden. Typed sessions
  * take `typed<n>` (types the first n chunks through the real typed path, one wrong letter in each
- * after the first) and `mid` (three letters into the next chunk). Reached through
+ * after the first) and `mid` (three letters into the next chunk; `mid<n>` n letters, `mid<n>x` the last one
+ * wrong). Reached through
  * `/dev-session`. Finishing every chunk saves the score to the local database, like a real session.
  */
 export function useSessionDemo(
@@ -31,7 +32,10 @@ export function useSessionDemo(
   const words = allowed && demo ? demo.split(/[+ ]/) : [];
   const done = Number(words.find((w) => w.startsWith('done'))?.slice(4) ?? 0);
   const typedCount = Number(words.find((w) => w.startsWith('typed'))?.slice(5) ?? 0);
-  const mid = words.includes('mid');
+  const midWord = words.map((w) => w.match(/^mid(\d*)(x?)$/)).find(Boolean);
+  const mid = !!midWord;
+  const midLetters = Number(midWord?.[1] || 3);
+  const midWrong = midWord?.[2] === 'x';
   const midSent = useRef(false);
   const finish = words.includes('finish');
   const recording = words.includes('rec');
@@ -87,14 +91,14 @@ export function useSessionDemo(
     }, false);
   }, [chunks, completedChunks, currentIndex, finish, flatListRef, loading, mid, processRecording, recording, setCurrentIndex, target, typed]);
 
-  // `mid`: three letters into the chunk on screen, once the typed chunks before it are done.
+  // `mid`: letters into the chunk on screen, once the typed chunks before it are done.
   useEffect(() => {
     if (!typed || !mid || loading || midSent.current || completedChunks.size < target || currentIndex !== target) return;
     const plan = typed.plans[target];
     if (!plan) return;
     midSent.current = true;
-    plan.words.slice(0, 3).forEach((word) => typed.press(word.letter));
-  }, [completedChunks, currentIndex, loading, mid, target, typed]);
+    plan.words.slice(0, midLetters).forEach((word, i) => typed.press(midWrong && i === midLetters - 1 ? wrongFor(word.letter) : word.letter));
+  }, [completedChunks, currentIndex, loading, mid, midLetters, midWrong, target, typed]);
 
   return { recording, closed: words.includes('closed') };
 }
