@@ -107,6 +107,9 @@ and recording are the phone's.
   `setupFadeOut`, `paneFadeIn`): the pages fade out by 120 ms and back from 200 ms and change width at
   190 ms, unseen.
 - The finish (`SessionFinish` `wide`): 108 pt score, Done and Review chunks low right, 260 wide.
+- Typed sessions ([typing.md](../features/typing.md#on-the-open-duo)): the card in the same band, which runs down
+  to the result bar (`WIDE_CARDS.typedBottom`); the bar spans the pages above the docked keyboard; the subtitle
+  adds "· Typing"; rows lock from a chunk's first letter to its last, as during a take.
 - A new page width (fold, rotation, sidebar) remounts the paging list on the current chunk
   (`key`, `initialScrollIndex`), and the list is always exactly one page wide.
 - The session has its own `SafeAreaProvider`: as a full-screen modal it takes the app's root out of
@@ -114,7 +117,9 @@ and recording are the phone's.
 - Dev builds: `/dev-session?s=<verse id>,<difficulty>,<chunk size>,<demo>` (`app/dev-session.tsx`,
   `hooks/use-session-demo.ts`). Demo words joined by `+`: `rec` draws the recording pill (looks only),
   `done<n>` recites n chunks through the real `processRecording` (finishing saves to the local database),
-  `finish` shows the results page, `closed` hides the sidebar.
+  `finish` shows the results page, `closed` hides the sidebar. A fifth field `typing` opens a typed session:
+  `typed<n>` types n chunks through the real typed path (one wrong letter in each after the first), `mid` three
+  letters into the next chunk.
 
 ## Browser checks
 
@@ -141,6 +146,10 @@ and recording are the phone's.
   `seed-john-3-16,hard,1,rec` (Recite-One), `seed-psalm-23-1-3,medium,2,done1+rec` and `+closed`
   (Recite-C2), `seed-psalm-23-1-3,medium,1,done2` and `+closed` (Result-C3), `…,medium,2,done2`
   (Result-C2), `…,medium,2,done2+finish` (Finish-C2). Phone taps: `flow practice-session recording-controls`.
+- Typed on wide, opened Duo on its side and upright, as reader-a with Psalm 23:1-3 saved on typing, each also
+  `--dark`: setup `/(tabs)/(library)/setup/seed-psalm-23-1-3` (the switch, "Start typing", the practice line, Your
+  Progress dimmed), and `/dev-session?s=seed-psalm-23-1-3,medium,1,<demo>,typing` with `mid` (keyboard up),
+  `typed1` (result bar) and `typed3+finish`. Wide taps: `flow typing-session --device ipad`.
 
 ## Decisions
 

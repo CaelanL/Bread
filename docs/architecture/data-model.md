@@ -135,7 +135,7 @@ Migration `006_verse_collections_junction.sql` replaces `user_verses.collection_
 
 Unique: `(verse_id, collection_id)`. Indexes on both FKs.
 
-RLS uses `EXISTS` on `user_verses.user_id` to require verse ownership for reads, inserts and deletes; an insert also needs the caller's collection.
+RLS requires verse ownership (`EXISTS` on `user_verses.user_id`) to read, insert and delete; an insert also needs the caller's collection.
 
 A verse can be in many collections; see `delete_verse` for leaving the last.
 
@@ -185,8 +185,8 @@ Indexes:
 - `idx_session_attempts_user_difficulty (user_id, difficulty, created_at DESC)`
 - `idx_session_attempts_verse (user_id, book, chapter, verse_start, verse_end)`
 
-RLS: SELECT/INSERT of your own rows. **No UPDATE, no DELETE policy.**
-Rows go only with the account (`delete_own_account()`
+RLS: SELECT/INSERT of your own rows. **No UPDATE, no DELETE policy**:
+append-only by design. Rows go only with the account (`delete_own_account()`
 or the cascade).
 
 ### `usage_daily`, `subscriptions`
@@ -276,17 +276,17 @@ Soft delete is asymmetric and intentional:
   (client guard in `SwipeableCollectionCard`, store guard in
   `deleteCollection`).
 - **`user_verses`**:
-  - If the verse is mastered (`progress.hard.completed === true`),
-    soft-delete so it stays visible in the virtual `mastered`
-    collection.
-  - If not mastered AND not in any other collection, hard-delete (the
-    delete guard refuses it otherwise).
-  - If still in another collection, just remove the junction row
-    (the verse remains active in the other collection).
+  - Mastered (`progress.hard.completed === true`): soft-delete, so it
+    stays visible in the virtual `mastered` collection.
+  - Not mastered and in no other collection: hard-delete (the delete
+    guard refuses it otherwise).
+  - Still in another collection: remove only the junction row (the
+    verse stays active in the other collection).
+- **`session_attempts`**: never deleted, except with the account.
 
 The unique index on `user_verses` is partial (`WHERE deleted_at IS
 NULL`), so the database alone wouldn't stop a second row for a
-soft-deleted verse; `add_verse` restores it instead.
+soft-deleted verse; `add_verse` restores it.
 
 ## Migration safety (invariant 11)
 
@@ -368,9 +368,9 @@ also re-dates new files to sort after prod's newest. See
 ## Decisions
 
 - 2025-12-24 · `session_attempts` keeps its own verse columns and no FK to `user_verses` · Attempts must survive verse deletion for analytics.
-- 2026-08-25 · Study prefs are columns, not `progress` keys · Progress writes are whole-object read-modify-write through `parseProgress`, which strips unknown keys, so old clients would clobber a JSONB key and Reset Progress would wipe it.
-- 2026-08-25 · `verse_cache`, `app_config` and `verse_cache_stats` locked to the service role (020) · Clients never query them directly, so this is safe for old clients.
+- 2026-08-25 · Study prefs are columns, not `progress` keys · Progress writes are whole-object read-modify-write through `parseProgress`, which strips unknown keys: old clients would clobber a JSONB key, and Reset Progress wipe it.
+- 2026-08-25 · `verse_cache`, `app_config` and `verse_cache_stats` locked to the service role (020) · No client queries them, so old clients are safe.
 - 2026-11-11 · Account settings live in `profiles`, not auth metadata · RLS-guarded, additive, room for display names.
-- 2026-11-14 · Old apps' unsafe verse delete is refused by a trigger · Old clients stay in the wild; it refuses only a delete that would drop a collection link nothing else holds, which no current path does.
-- 2026-11-14 · Owner policies are signed-in only with `(select auth.uid())`; "Service role can manage" policies dropped · The sub-select runs once per query, and the service role bypasses RLS anyway.
-- 2026-11-21 · Hand edits on prod recorded in `20261121160000_prod_drift_fix.sql`; `get_tier_and_usage` dropped · `npm run doctor` showed prod drift. The RPC had no caller and let any client read any user's tier and usage.
+- 2026-11-14 · Old apps' unsafe verse delete is refused by a trigger · Old clients stay in the wild; it refuses only a delete dropping a collection link nothing else holds, which no current path does.
+- 2026-11-14 · Owner policies are signed-in only with `(select auth.uid())`; "Service role can manage" policies dropped · The sub-select runs once per query; the service role bypasses RLS anyway.
+- 2026-11-21 · Hand edits on prod recorded in `20261121160000_prod_drift_fix.sql`; `get_tier_and_usage` dropped · `npm run doctor` showed prod drift. The RPC had no caller and let any client read anyone's tier and usage.

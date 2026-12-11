@@ -48,7 +48,8 @@ word before it is judged, so trailing punctuation fills with the last word.
 **Keys.** `acceptInput` takes one letter a–z, either case. Anything else is ignored, not judged: digits,
 space, symbols, return, and several characters at once (paste, dictation, autocomplete). The input
 judges `onKeyPress`, one key per event, so fast typing never merges two letters; the hidden field is
-emptied after every change. Autocorrect, spell check, capitalization and suggestions are off.
+emptied after every change. A tap on the card or the page keeps the keyboard (`keyboardShouldPersistTaps`
+`always`), and the field refocuses if anything else blurs it mid-chunk. Autocorrect, spell check, capitalization and suggestions are off.
 
 **Accepted keys** (`NEIGHBORS`): the letter, its left and right neighbor on the same QWERTY row, and
 for the row ends the touching key above or below.
@@ -88,6 +89,15 @@ or not reached is `missing`, nothing is `added`. It goes through the existing `c
 - When every chunk is done the keyboard goes down. The results page (`SessionFinish` with `typed`)
   shows the score and "Typed practice", with no pass line, 90 mark, title or haptic.
 
+## On the open Duo
+
+The session's wide layout ([wide-study.md](../architecture/wide-study.md#study-session)) with the typed card
+and bar. On its side (951 × 669) iOS docks a full-width keyboard (iPad rows, about a third of the height)
+across both panes; the card sits in the band above it and the bar spans the pages. Upright (669 × 951) the
+session takes the phone layout with a phone-width keyboard. The setup pane with the verse list hidden has the
+same switch, practice line and dimmed Your Progress as the phone column (`StartRow`). Rotation, a fold and an
+unfold keep the typed words, the clock and the keyboard: one tree, and the input refocuses on any blur.
+
 ## Typing time
 
 `lib/typing/clock.ts`, from timestamps only:
@@ -116,14 +126,14 @@ screen in development builds, for the device check. It goes before merge.
 - One `session_attempts` row with `mode = 'typing'`, `typing_duration_ms`, no recording time, and the
   pooled score as `accuracy` (stored, read by nothing). On finish, or on X with at least one finished
   chunk; then the unfinished chunks' words count missing. X with nothing finished, or a swipe-away,
-  saves nothing, as for voice.
+  saves nothing, as for voice. A failed insert shows "Failed to save your practice."
 - The streak counts it. Time studied adds its time. Time to Master adds its time before a voice mastery,
   and never takes a typed row as the mastering one ([insights.md](insights.md#time-to-master-a-verse)).
 
 ## Browser checks
 
 - `npm run sim -- flow typing-session`: Psalm 23:1-3 on Medium, 1-verse chunks: the switch, "Start
-  typing" and the practice line, blanks filling, the result bar, Next, X after two chunks. Then one typed
+  typing" and the practice line, blanks filling (`typing-word-filled`), a tap on the verse keeping the keyboard, the result bar, Next, X after two chunks. Then one typed
   row with typing time inside the ceiling and no recording time, progress and `last_practiced_at`
   unchanged, `last_mode = 'typing'` (`.maestro/scripts/typing-session.js`), and setup still reads "Start
   typing".
@@ -146,3 +156,6 @@ screen in development builds, for the device check. It goes before merge.
 - 2026-12-11 · `session_attempts.mode` and `user_verses.last_mode` share `voice | typing`, and voice rows keep writing NULL · A voice save stays what it was (invariant 11).
 - 2026-12-11 · Both modes save through one pure `planSessionSave` · "Typing never writes progress" is tested through the path the app runs.
 - 2026-12-11 · The practice line sits over the Start row, not under it · Sketch B's place; under it, the row would jump up as the switch is tapped.
+- 2026-12-11 · Taps on the typed page keep the keyboard, and the field refocuses on any blur mid-chunk · A tap on the verse dropped the keyboard with swiping locked, so only X brought it back (review F1).
+- 2026-12-11 · A failed typed save toasts; voice still toasts only its progress write · A typed session's only write is its attempt row (invariant 10, review F2).
+- 2026-12-11 · On wide, the typed card's band runs down to the bar, not to voice's 130 pt control strip · With the keyboard up, voice's strip cut the card to one line.
