@@ -1,0 +1,31 @@
+# A study setup link over an open collection on a wide window. Run on the iPad, turned on its side:
+# `npm run sim -- flow duo-setup-link --device ipad` (Maestro can't tap the open iPhone Duo, see
+# docs/architecture/window-layouts.md). reader-a opens My Verses (Romans 8:28's setup beside the list),
+# then a link to John 3:16's setup opens John 3:16 on its own, with back only, not the collection again.
+appId: com.caelanliu.biblemem
+name: duo-setup-link
+---
+- runFlow: subflows/open-app.yaml
+- setOrientation: LANDSCAPE_LEFT
+- openLink: com.biblemem://dev-sign-in?as=reader-a&next=%2F(tabs)%2F(library)%2Fmy-verses
+- extendedWaitUntil:
+    visible:
+      id: sidebar-toggle
+    timeout: 30000
+- assertVisible:
+    id: reference-bubble
+    text: "Romans 8:28"
+- openLink: com.biblemem://setup/seed-john-3-16
+- extendedWaitUntil:
+    visible:
+      id: reference-bubble
+      text: "John 3:16"
+    timeout: 10000
+    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: duo-setup-link
+- assertVisible:
+    id: reference-bubble
+    text: "John 3:16"
+- assertNotVisible:
+    id: sidebar-toggle

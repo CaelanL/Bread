@@ -13,7 +13,7 @@ import { useWindowClass } from '@/hooks/use-window-class';
 import { formatVerseReference } from '@/lib/storage';
 import { useVerse } from '@/lib/store';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useIsFocused, useNavigationState } from 'expo-router/react-navigation';
+import { useIsFocused } from 'expo-router/react-navigation';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
@@ -25,15 +25,15 @@ const LARGE_SCREEN_THRESHOLD = 920;
 const MEDIUM_SCREEN_THRESHOLD = 870;
 
 export default function StudySetupScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
   const colors = Colors[useColorScheme() ?? 'light'];
   const verse = useVerse(id || '');
   const wide = useWindowClass() === 'wide';
-  // Pushed from a collection (a phone row tap), an unfold goes back to it: the collection already has
-  // this verse selected and shows its setup beside the list. Not while a session is open over setup.
+  // Pushed from a collection (a phone row tap, `from=collection`), an unfold goes back to it: the collection
+  // already has this verse selected and shows its setup beside the list. Not while a session is open over
+  // setup, and not for a link, even over an open collection: that collection has another verse selected.
   const focused = useIsFocused();
-  const fromCollection = useNavigationState((state) => state.routes[state.index - 1]?.name) === '[id]';
-  const toCollection = wide && focused && fromCollection;
+  const toCollection = wide && focused && from === 'collection';
   useEffect(() => {
     if (toCollection) router.back();
   }, [toCollection]);

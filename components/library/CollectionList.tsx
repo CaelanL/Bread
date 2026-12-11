@@ -259,7 +259,7 @@ export function CollectionList({ id, wide, atRail, onDetails, onVerse }: {
 
   const handleVersePress = (verse: SavedVerse) => {
     onVerse?.(verse.id);
-    if (!wide) router.push(`/(tabs)/(library)/setup/${verse.id}`);
+    if (!wide) router.push(`/(tabs)/(library)/setup/${verse.id}?from=collection`);
   };
 
   const handleDeleteVerse = async (verseId: string) => {
