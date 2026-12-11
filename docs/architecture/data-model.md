@@ -20,7 +20,7 @@ Schema: `supabase/migrations/`. Generated columns and types:
 | `invite_handoffs` | server | [Handoff](navigation-and-routing.md#invite-handoff) |
 | `verse_of_month` | global | Public monthly challenge verse, optional `image_url` |
 | `user_intro_presentations` | per-user | [Intro claims](../features/home.md#encouragement-video) |
-| `session_attempts` | per-user, append-only | One row per practice session (or partial early exit). Denormalized — no FK to `user_verses`. |
+| `session_attempts` | per-user, append-only | One row per session, full or partial. No FK. |
 | `user_stats` | per-user | Cron-precomputed: `total_words_mastered`, and `avg_time_per_word_ms` for users with 600+ words mastered. |
 | `popular_ranges` | global | Cron-aggregated top 1000 mastered verse ranges across all users |
 | `device_tokens` | per-user | Expo push tokens |
@@ -61,7 +61,7 @@ column grants: grant each new column.
 Migration: `002_user_data.sql` (created), `005_user_verses_no_text.sql`
 (text column dropped), `016_sort_and_last_practiced.sql`
 (`last_practiced_at`), `021_verse_study_prefs.sql` (`last_chunk_size`,
-`last_difficulty`), `20261211163837_typing_mode.sql` (`last_mode`)
+`last_difficulty`)
 
 | Column | Type | Notes |
 |---|---|---|
@@ -75,7 +75,7 @@ Migration: `002_user_data.sql` (created), `005_user_verses_no_text.sql`
 | `last_practiced_at` | TIMESTAMPTZ | nullable; last session, full or partial, any difficulty; cleared on progress reset |
 | `last_chunk_size` | INT | nullable; last chunk size chosen on the setup screen |
 | `last_difficulty` | TEXT | nullable; `easy` \| `medium` \| `hard`; last difficulty chosen on the setup screen |
-| `last_mode` | TEXT | nullable; `voice` \| `typing`; last mode chosen on the setup screen; NULL reads as voice |
+| `last_mode` | TEXT | nullable; `voice` \| `typing`; NULL = voice |
 | `deleted_at` | TIMESTAMPTZ | soft delete |
 | `updated_at` | TIMESTAMPTZ | auto-updated |
 
@@ -115,7 +115,7 @@ for the rules.
 The legacy `months` array is covered in
 [review.md](../features/review.md#legacy-months).
 
-**Study prefs** (`last_chunk_size`, `last_difficulty`, migration 021; `last_mode`): see
+**Study prefs** (`last_chunk_size`, `last_difficulty`, migration 021): see
 [study-session.md](../features/study-session.md#remembered-prefs).
 
 **Delete guard** (`20261114100000_verse_delete_guard.sql`): a `BEFORE DELETE` row trigger,
@@ -165,7 +165,7 @@ Licensing limits, eviction, `text_rev` and the known gaps:
 ### `session_attempts`
 
 Migration: `009_session_attempts.sql`, `010_add_word_count.sql`
-(`word_count`), `20261211163837_typing_mode.sql` (`mode`, `typing_duration_ms`)
+(`word_count`)
 
 | Column | Type | Notes |
 |---|---|---|
@@ -176,12 +176,8 @@ Migration: `009_session_attempts.sql`, `010_add_word_count.sql`
 | `accuracy` | DECIMAL | final session score (0–100) |
 | `recording_duration_ms` | INT | nullable; sum of all chunk recordings |
 | `word_count` | INT | nullable; verse word count at attempt time |
-| `mode` | TEXT | nullable; `voice` \| `typing`; NULL reads as voice, and voice rows still write NULL |
-| `typing_duration_ms` | INT | nullable, at least 0; a typed session's typing time ([typing.md](../features/typing.md#typing-time)) |
-
-Check `session_attempts_typing_ceiling`: `typing_duration_ms` needs a `word_count` and is at most
-`word_count × 5000`. The app clamps to exactly that, so `typing_duration_ms = word_count * 5000` finds
-the clamped rows. Old clients never send it, so they can't trip it.
+| `mode` | TEXT | nullable; `voice` \| `typing`; NULL = voice |
+| `typing_duration_ms` | INT | nullable; at most `word_count` × 5 s |
 
 Indexes:
 - `idx_session_attempts_user_date (user_id, created_at DESC)` — recent
@@ -189,8 +185,8 @@ Indexes:
 - `idx_session_attempts_user_difficulty (user_id, difficulty, created_at DESC)`
 - `idx_session_attempts_verse (user_id, book, chapter, verse_start, verse_end)`
 
-RLS: SELECT/INSERT of your own rows. **No UPDATE, no DELETE policy**:
-append-only by design. Rows go only with the account (`delete_own_account()`
+RLS: SELECT/INSERT of your own rows. **No UPDATE, no DELETE policy.**
+Rows go only with the account (`delete_own_account()`
 or the cascade).
 
 ### `usage_daily`, `subscriptions`
@@ -257,7 +253,7 @@ auth.users
  │     └── verse_collections (junction) ─── user_verses (soft-delete, no text)
  │                                               │
  │                                               └── (references) verse_cache (shared, LRU)
- ├── session_attempts (append-only, denormalized — no FK to user_verses)
+ ├── session_attempts (append-only, no FK)
  ├── user_stats (cron-computed)
  ├── usage_daily
  ├── subscriptions
@@ -287,7 +283,6 @@ Soft delete is asymmetric and intentional:
     delete guard refuses it otherwise).
   - If still in another collection, just remove the junction row
     (the verse remains active in the other collection).
-- **`session_attempts`**: never deleted, except with the account.
 
 The unique index on `user_verses` is partial (`WHERE deleted_at IS
 NULL`), so the database alone wouldn't stop a second row for a

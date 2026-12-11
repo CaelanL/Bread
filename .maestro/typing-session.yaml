@@ -31,7 +31,7 @@ tags: [fresh-seed]
     times: 80
     commands:
       - inputText: "a"
-- assertVisible: "Typed practice.*"
+- assertVisible: ".*words · Typed practice"
 - takeScreenshot: typing-session-3-result-bar
 - tapOn:
     id: "typing-next"
