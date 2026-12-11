@@ -72,8 +72,25 @@ test('npm run release --dry-run stops before the merge and never changes prod', 
     const pushes = calls.filter(call => call.startsWith('supabase db push'))
     assert.equal(pushes.length, 1)
     assert.match(pushes[0], /--dry-run/)
+    assert.match(pushes[0], /--skip-vault/, 'never writes Vault secrets to prod')
     assert.ok(!calls.some(call => call.startsWith('supabase functions deploy')), 'no function deployed')
     assert.ok(!calls.some(call => call.startsWith('gh pr merge') || call.startsWith('gh pr create')), 'no PR opened or merged')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// A real run, stubbed: both pushes happen, then step 6 stops because the stub gh never shows the PR it "created".
+test('npm run release pushes migrations without writing Vault secrets', () => {
+  const { dir, repo, log, env } = scratchRepo()
+  try {
+    const r = spawnSync('npm', ['run', 'release'], { cwd: repo, env, encoding: 'utf8' })
+    assert.equal(r.status, 1, r.stdout + r.stderr)
+    assert.match(r.stderr, /could not find the PR just created/)
+    const pushes = readFileSync(log, 'utf8').split('\n').filter(call => call.startsWith('supabase db push'))
+    assert.equal(pushes.length, 2)
+    assert.ok(pushes.some(call => call.includes('--yes')), 'the real push ran')
+    for (const call of pushes) assert.match(call, /--skip-vault/, `never writes Vault secrets to prod: ${call}`)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

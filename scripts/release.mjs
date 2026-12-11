@@ -194,10 +194,11 @@ function migrate(missing) {
     console.log('no database change: prod already has every migration');
     return [];
   }
-  const preview = linked(['db', 'push', '--linked', '--dry-run'], { stdio: 'inherit' });
+  // --skip-vault: otherwise the CLI copies `[db.vault]` from supabase/config.toml, a public local-only value, into prod's Vault.
+  const preview = linked(['db', 'push', '--linked', '--dry-run', '--skip-vault'], { stdio: 'inherit' });
   if (!preview.ok) stop('`supabase db push --dry-run` failed.', 'read the output above.');
   if (dryRun) return missing;
-  if (!linked(['db', 'push', '--linked', '--yes'], { stdio: 'inherit' }).ok) {
+  if (!linked(['db', 'push', '--linked', '--yes', '--skip-vault'], { stdio: 'inherit' }).ok) {
     stop('`supabase db push` failed. The app stays on the old version.', 'read the output above, fix the migration, rerun.');
   }
   const after = prodMigrations();
