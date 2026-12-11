@@ -1,0 +1,46 @@
+# reader-a types Romans 8:31-39 as one chunk, taller than the card, one letter at a time on Hard and then
+# Easy, and leaves each before the end (nothing is saved). The shots show the caret (Hard) and the next
+# word (Easy) still above the keyboard once the words run past the card's first screen.
+appId: com.caelanliu.biblemem
+name: typing-long
+tags: [fresh-seed]
+---
+- runFlow: subflows/open-app.yaml
+- runScript:
+    file: scripts/typing-long.js
+- openLink: com.biblemem://dev-sign-in?as=reader-a&next=%2F(tabs)%2F(library)%2Fsetup%2F${output.verse}
+- extendedWaitUntil:
+    visible: "Start session.*"
+    timeout: 20000
+- tapOn:
+    id: "mode-typing"
+- tapOn:
+    id: "difficulty-hard"
+- tapOn: "All"
+- tapOn: "Start typing.*"
+- extendedWaitUntil:
+    visible:
+      id: "typing-caret"
+    timeout: 30000
+- repeat:
+    times: 80
+    commands:
+      - inputText: "a"
+- takeScreenshot: typing-long-1-hard
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "Start typing.*"
+    timeout: 20000
+- tapOn:
+    id: "difficulty-easy"
+- tapOn: "Start typing.*"
+- extendedWaitUntil:
+    visible:
+      id: "typing-card-text"
+    timeout: 30000
+- repeat:
+    times: 80
+    commands:
+      - inputText: "a"
+- takeScreenshot: typing-long-2-easy
+- tapOn: "Close"

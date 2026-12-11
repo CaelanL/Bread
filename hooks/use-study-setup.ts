@@ -1,13 +1,14 @@
 import type { Difficulty } from '@/components/study/setup/DifficultySwitcher';
 import { getVerseText as fetchVerseText } from '@/lib/api/bible';
 import { useAppStore, useVerse } from '@/lib/store';
+import type { StudyMode } from '@/lib/storage';
 import { showErrorToast } from '@/lib/toast';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 
 /**
- * Study setup for one verse: its text, the difficulty and chunk size (restored once, saved on every
+ * Study setup for one verse: its text, the difficulty, chunk size and mode (restored once, saved on every
  * change), Start and Reset Progress. The phone screen and the wide panes share it.
  */
 export function useStudySetup(id: string) {
@@ -20,6 +21,7 @@ export function useStudySetup(id: string) {
   const [textLoading, setTextLoading] = useState(false);
   const [difficulty, setDifficulty] = useState<Difficulty>('easy');
   const [chunkSize, setChunkSize] = useState(1);
+  const [mode, setMode] = useState<StudyMode>('voice');
   const [defaultsApplied, setDefaultsApplied] = useState(false);
 
   // Calculate total verses in this passage
@@ -43,6 +45,7 @@ export function useStudySetup(id: string) {
         ? Math.min(verse.lastChunkSize, totalVerses)
         : mastered ? totalVerses : 1,
     );
+    setMode(verse.lastMode ?? 'voice');
     setDefaultsApplied(true);
   }, [verse, defaultsApplied, totalVerses]);
 
@@ -83,26 +86,31 @@ export function useStudySetup(id: string) {
   // Persist the setup whenever the user changes it, so prefs stick
   // even without starting a session. The store action no-ops when
   // values are unchanged.
-  const savePrefs = (nextChunkSize: number, nextDifficulty: Difficulty) => {
+  const savePrefs = (nextChunkSize: number, nextDifficulty: Difficulty, nextMode: StudyMode) => {
     if (!id) return;
-    useAppStore.getState().setVerseStudyPrefs(id, nextChunkSize, nextDifficulty);
+    useAppStore.getState().setVerseStudyPrefs(id, nextChunkSize, nextDifficulty, nextMode);
   };
 
   const pickDifficulty = (level: Difficulty) => {
     setDifficulty(level);
-    savePrefs(chunkSize, level);
+    savePrefs(chunkSize, level, mode);
   };
 
   const pickChunkSize = (size: number) => {
     setChunkSize(size);
-    savePrefs(size, difficulty);
+    savePrefs(size, difficulty, mode);
+  };
+
+  const pickMode = (next: StudyMode) => {
+    setMode(next);
+    savePrefs(chunkSize, difficulty, next);
   };
 
   const handleStartSession = () => {
     if (!verse || !id) return;
-    savePrefs(chunkSize, difficulty);
-    // Session is at root level, outside tabs
-    router.push(`/session?id=${id}&difficulty=${difficulty}&chunkSize=${chunkSize}`);
+    savePrefs(chunkSize, difficulty, mode);
+    // Session is at root level, outside tabs. Voice's route is unchanged.
+    router.push(`/session?id=${id}&difficulty=${difficulty}&chunkSize=${chunkSize}${mode === 'typing' ? '&mode=typing' : ''}`);
   };
 
   const handleResetProgress = () => {
@@ -132,9 +140,11 @@ export function useStudySetup(id: string) {
     textLoading,
     difficulty,
     chunkSize,
+    mode,
     totalVerses,
     pickDifficulty,
     pickChunkSize,
+    pickMode,
     handleStartSession,
     handleResetProgress,
   };

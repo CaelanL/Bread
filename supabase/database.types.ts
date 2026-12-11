@@ -151,14 +151,14 @@ export type Database = {
                   ]
                 },"session_attempts": {
                   Row: {
-                    "accuracy": number,"book": string,"chapter": number,"chunk_size": number,"created_at": string | null,"difficulty": string,"id": string,"recording_duration_ms": number | null,"user_id": string,"verse_end": number,"verse_start": number,"version": string,"word_count": number | null
+                    "accuracy": number,"book": string,"chapter": number,"chunk_size": number,"created_at": string | null,"difficulty": string,"id": string,"mode": string | null,"recording_duration_ms": number | null,"typing_duration_ms": number | null,"user_id": string,"verse_end": number,"verse_start": number,"version": string,"word_count": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "accuracy": number,"book": string,"chapter": number,"chunk_size": number,"created_at"?: string | null,"difficulty": string,"id"?: string,"recording_duration_ms"?: number | null,"user_id": string,"verse_end": number,"verse_start": number,"version": string,"word_count"?: number | null
+                    "accuracy": number,"book": string,"chapter": number,"chunk_size": number,"created_at"?: string | null,"difficulty": string,"id"?: string,"mode"?: string | null,"recording_duration_ms"?: number | null,"typing_duration_ms"?: number | null,"user_id": string,"verse_end": number,"verse_start": number,"version": string,"word_count"?: number | null
                   }
                   Update: {
-                    "accuracy"?: number,"book"?: string,"chapter"?: number,"chunk_size"?: number,"created_at"?: string | null,"difficulty"?: string,"id"?: string,"recording_duration_ms"?: number | null,"user_id"?: string,"verse_end"?: number,"verse_start"?: number,"version"?: string,"word_count"?: number | null
+                    "accuracy"?: number,"book"?: string,"chapter"?: number,"chunk_size"?: number,"created_at"?: string | null,"difficulty"?: string,"id"?: string,"mode"?: string | null,"recording_duration_ms"?: number | null,"typing_duration_ms"?: number | null,"user_id"?: string,"verse_end"?: number,"verse_start"?: number,"version"?: string,"word_count"?: number | null
                   }
                   Relationships: [
                     
@@ -315,14 +315,14 @@ isOneToOne: false
                   ]
                 },"user_verses": {
                   Row: {
-                    "book": string,"chapter": number,"client_id": string,"created_at": string,"deleted_at": string | null,"id": string,"last_chunk_size": number | null,"last_difficulty": string | null,"last_practiced_at": string | null,"progress": NonNullable<Json>,"updated_at": string,"user_id": string,"verse_end": number,"verse_start": number,"version": string
+                    "book": string,"chapter": number,"client_id": string,"created_at": string,"deleted_at": string | null,"id": string,"last_chunk_size": number | null,"last_difficulty": string | null,"last_mode": string | null,"last_practiced_at": string | null,"progress": NonNullable<Json>,"updated_at": string,"user_id": string,"verse_end": number,"verse_start": number,"version": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "book": string,"chapter": number,"client_id": string,"created_at"?: string,"deleted_at"?: string | null,"id"?: string,"last_chunk_size"?: number | null,"last_difficulty"?: string | null,"last_practiced_at"?: string | null,"progress"?: NonNullable<Json>,"updated_at"?: string,"user_id": string,"verse_end": number,"verse_start": number,"version": string
+                    "book": string,"chapter": number,"client_id": string,"created_at"?: string,"deleted_at"?: string | null,"id"?: string,"last_chunk_size"?: number | null,"last_difficulty"?: string | null,"last_mode"?: string | null,"last_practiced_at"?: string | null,"progress"?: NonNullable<Json>,"updated_at"?: string,"user_id": string,"verse_end": number,"verse_start": number,"version": string
                   }
                   Update: {
-                    "book"?: string,"chapter"?: number,"client_id"?: string,"created_at"?: string,"deleted_at"?: string | null,"id"?: string,"last_chunk_size"?: number | null,"last_difficulty"?: string | null,"last_practiced_at"?: string | null,"progress"?: NonNullable<Json>,"updated_at"?: string,"user_id"?: string,"verse_end"?: number,"verse_start"?: number,"version"?: string
+                    "book"?: string,"chapter"?: number,"client_id"?: string,"created_at"?: string,"deleted_at"?: string | null,"id"?: string,"last_chunk_size"?: number | null,"last_difficulty"?: string | null,"last_mode"?: string | null,"last_practiced_at"?: string | null,"progress"?: NonNullable<Json>,"updated_at"?: string,"user_id"?: string,"verse_end"?: number,"verse_start"?: number,"version"?: string
                   }
                   Relationships: [
                     
@@ -405,6 +405,7 @@ isOneToOne: false
 "id": string,
 "last_chunk_size": number | null,
 "last_difficulty": string | null,
+"last_mode": string | null,
 "last_practiced_at": string | null,
 "progress": NonNullable<Json>,
 "updated_at": string,

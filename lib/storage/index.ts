@@ -57,6 +57,7 @@ export interface SavedVerse {
   lastPracticedAt?: string; // ISO UTC of last completed session (any difficulty)
   lastChunkSize?: number; // Last chunk size chosen on the setup screen
   lastDifficulty?: Difficulty; // Last difficulty chosen on the setup screen
+  lastMode?: StudyMode; // Last mode chosen on the setup screen
   updatedAt?: string; // user_verses.updated_at as the server sent it (microseconds kept): the progress guard's base
 }
 
@@ -89,6 +90,7 @@ export interface SharedCollectionInfo {
 }
 
 export type Difficulty = 'easy' | 'medium' | 'hard';
+export type StudyMode = 'voice' | 'typing';
 
 // ============ CONSTANTS ============
 
@@ -140,6 +142,10 @@ function parseLastDifficulty(raw: unknown): Difficulty | undefined {
   return raw === 'easy' || raw === 'medium' || raw === 'hard' ? raw : undefined;
 }
 
+function parseLastMode(raw: unknown): StudyMode | undefined {
+  return raw === 'voice' || raw === 'typing' ? raw : undefined;
+}
+
 /**
  * Map the nullable per-verse columns added after the original schema
  * (016 `last_practiced_at`, 021 study prefs). Shared by every
@@ -151,8 +157,9 @@ export function parseVerseRowExtras(row: {
   last_practiced_at?: unknown;
   last_chunk_size?: unknown;
   last_difficulty?: unknown;
+  last_mode?: unknown;
   updated_at?: unknown;
-}): Pick<SavedVerse, 'lastPracticedAt' | 'lastChunkSize' | 'lastDifficulty' | 'updatedAt'> {
+}): Pick<SavedVerse, 'lastPracticedAt' | 'lastChunkSize' | 'lastDifficulty' | 'lastMode' | 'updatedAt'> {
   return {
     lastPracticedAt: typeof row.last_practiced_at === 'string'
       ? row.last_practiced_at
@@ -161,6 +168,7 @@ export function parseVerseRowExtras(row: {
       ? row.last_chunk_size
       : undefined,
     lastDifficulty: parseLastDifficulty(row.last_difficulty),
+    lastMode: parseLastMode(row.last_mode),
     updatedAt: typeof row.updated_at === 'string' ? row.updated_at : undefined,
   };
 }
@@ -201,7 +209,7 @@ export const IN_PROGRESS_COLLECTION_ID = 'in-progress';
 // ============ VERSE FUNCTIONS ============
 
 /**
- * Remember the study setup (chunk size + difficulty) the user chose for
+ * Remember the study setup (chunk size, difficulty, mode) the user chose for
  * a verse. Preference write, fire-and-forget: callers don't surface
  * failures — a lost write just means the setup screen falls back to
  * defaults next time.
@@ -209,11 +217,12 @@ export const IN_PROGRESS_COLLECTION_ID = 'in-progress';
 export async function updateVerseStudyPrefs(
   id: string,
   chunkSize: number,
-  difficulty: Difficulty
+  difficulty: Difficulty,
+  mode: StudyMode
 ): Promise<void> {
   const { error } = await supabase
     .from('user_verses')
-    .update({ last_chunk_size: chunkSize, last_difficulty: difficulty })
+    .update({ last_chunk_size: chunkSize, last_difficulty: difficulty, last_mode: mode })
     .eq('client_id', id);
 
   if (error) {

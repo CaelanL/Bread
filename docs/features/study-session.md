@@ -5,8 +5,8 @@ size, then recites one chunk at a time. Each recitation is transcribed, aligned
 against the verse on the device, and scored. The session ends with one score,
 which goes to the store and to `session_attempts`.
 
-Recording and transcripts: `docs/features/transcription.md`. Mastery and
-engraved rules: `docs/features/review.md`.
+Recording and transcripts: [transcription.md](transcription.md). Mastery
+and engraved rules: [review.md](review.md). Typing: [typing.md](typing.md).
 
 ## Where things live
 
@@ -230,23 +230,23 @@ recordings don't count. A peeked session has no marker in its row. Columns:
 - `npm run sim -- shot "/(tabs)/(library)/setup/seed-psalm-23-1-3" --as reader-a`: Easy, "Verses per chunk" at 1, All, "Start session".
 - `npm run sim -- flow setup-iphone`: the passage opens three ways; chunk size 2, All, 2; "Verses 1-2".
 - `npm run sim -- shot "/(tabs)/(library)/setup/seed-john-3-16" --as reader-a`: Hard selected (mastered with nothing saved), no chunk row.
-- `npm run sim -- shot "/session?id=seed-psalm-23-1-3&difficulty=medium&chunkSize=1" --as reader-a`: "Verse 1" card with every other word as one unbroken blank, three progress segments, mic button. Needs the local `bible` function serving ESV.
-- `npm run sim -- flow practice-session`: reader-a starts Psalm 23:1-3 on Medium, sees "Verse 1", taps the mic: the iOS prompt. Don't Allow shows "Permission required"; dismissing it restores the mic.
-- `npm run sim -- flow practice-removed-mastered`: reader-a's mastered John 3:16, removed from My Verses, still starts a session; the flow puts it back.
+- `npm run sim -- shot "/session?id=seed-psalm-23-1-3&difficulty=medium&chunkSize=1" --as reader-a`: "Verse 1" card, every other word one unbroken blank, three progress segments, mic button. Needs the local `bible` function serving ESV.
+- `npm run sim -- flow practice-session`: reader-a starts Psalm 23:1-3 on Medium, sees "Verse 1", taps the mic: the iOS prompt. Don't Allow shows "Permission required"; dismissing restores the mic.
+- `npm run sim -- flow practice-removed-mastered`: reader-a's mastered John 3:16, removed from My Verses, still starts a session; the flow restores it.
 - `npm run sim -- shot "/session?id=x" --as reader-a`: Close and "This verse is no longer in your library."
 - `npm run sim -- shot "/dev-result-card?card=<expected>|<transcript>"` (`app/dev-result-card.tsx`), light and dark. KJV Romans 6:23 both sides: 100%, "Perfect!". Without "eternal": 95%, "Great!", "eternal" underlined. Thumbs-down: `flow grading-report`.
-- `npm run sim -- flow recording-controls`: start and discard a recording, then double-tap the mic. A ring shows until capture starts, then the waveform pill. The double tap records once.
+- `npm run sim -- flow recording-controls`: start and discard a recording, then double-tap the mic. A ring shows until capture starts, then the waveform pill; the double tap records once.
 - `npm run sim -- flow mic-denied-again`: deny the prompt, tap the mic again: one "Permission required".
-- Real device, Medium, multi-verse: tap the eye, re-hide, recite, submit. The card shows the real score and "Revealed — this chunk won't count", and the final score treats those words as missing.
+- Real device, Medium, multi-verse: tap the eye, re-hide, recite, submit. The card shows its real score and "Revealed — this chunk won't count", and the final score counts those words missing.
 
 ## Decisions
 
-- 2026-04-26 · Retries are display-only and never change `chunkResults` · One attempt counts, so practice is free. Hidden on single-chunk sessions (2026-04-30), where it would mislead.
+- 2026-04-26 · Retries are display-only and never change `chunkResults` · One attempt counts, so practice is free. Hidden on single-chunk sessions (2026-04-30): it would mislead.
 - 2026-05-01 · Chunk picker is a tap-to-commit modal, with Start docked over a scrolling form · The old dropdown overlapped the form on small phones.
-- 2026-06-06 · A peeked chunk scores 0 through an all-`missing` alignment, with no confirm dialog · No scorer special case, can't be gamed, and a peeked Hard session can't reach 90.
+- 2026-06-06 · A peeked chunk scores 0 through an all-`missing` alignment, with no confirm dialog · No scorer special case, can't be gamed; a peeked Hard session can't reach 90.
 - 2026-08-25 · Scoring formula `(correct + 0.5*close) / (correct + close + missing + added)` in `lib/study-chunks.ts` is deliberate · Added words count in the denominator to reward clean recitation. Fix fairness in alignment normalization, never in the formula.
-- 2026-08-25 · Prefs are per-verse columns, not `progress` keys; mastered verses with none open on Hard, whole passage · `progress` round-trips through `parseProgress`, so older clients would clobber JSONB keys. Engraved reviews only qualify on Hard, so Easy would stall them.
-- 2026-09-17 · Blanks are drawn apart from the glyph and stay word-width · A native underline breaks at hyphens and descenders, so one word looked like several blanks.
+- 2026-08-25 · Prefs are per-verse columns, not `progress` keys; mastered verses with none open on Hard, whole passage · `progress` round-trips through `parseProgress`; older clients would clobber JSONB keys. Engraved reviews only qualify on Hard, so Easy would stall them.
+- 2026-09-17 · Blanks are drawn apart from the glyph and stay word-width · A native underline breaks at hyphens and descenders: one word looked like several blanks.
 - 2026-09-17 · Numbers compare as canonical spans before the diff · Translations and the recognizer both mix digits and words. Exact value and kind keep false positives out.
 - 2026-11-12 · The session reads its verse from the store, not a second query · Same lookup as setup, so removed mastered verses open and failures show.
 - 2026-11-15 · "Perfect!" only when nothing is marked, else "Great!" · Visible marks aren't perfect, even at a rounded 100.

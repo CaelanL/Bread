@@ -29,6 +29,7 @@ const MAPPING = {
   'book.fill': 'menu-book',
   'book.closed': 'book',
   'mic.fill': 'mic',
+  'keyboard': 'keyboard',
   'play.fill': 'play-arrow',
   'pause.fill': 'pause',
   'arrow.up.right': 'north-east',

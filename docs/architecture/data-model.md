@@ -9,26 +9,26 @@ Schema: `supabase/migrations/`. Generated columns and types:
 |---|---|---|
 | `profiles` | per-user | account `translation` (`bible-versions.md`), names ([auth](auth.md#display-name)), 2.0 flag ([nav](navigation-and-routing.md#whats-new-in-20)) |
 | `usage_daily` | per-user | Free/Supporter rate-limit counters |
-| `subscriptions` | per-user | Tier (`free` \| `supporter`) with optional expiry |
+| `subscriptions` | per-user | Tier, optional expiry |
 | `verse_cache` | shared | Server-side Bible text cache under ESV/NLT licensing limits ([caching](bible-api-and-caching.md)) |
-| `app_config` | shared | Key/value settings for the stats cron (`stats_min_words`, `stats_cron_schedule`) |
+| `app_config` | shared | Stats cron settings (`stats_min_words`, `stats_cron_schedule`) |
 | `user_collections` | per-user | Editable, soft-deleted; IDs unique per user |
 | `curated_collection_savers` | global | [All-time contribution ledger and access rules](../features/home.md#community-saves) |
-| `user_verses` | per-user | Verse references — book/chapter/verse_start/verse_end/version + `progress` JSONB. **No text column.** |
-| `verse_collections` | per-user (via verse) | Many-to-many junction: `(verse_id, collection_id)` |
+| `user_verses` | per-user | References: book/chapter/verse_start/verse_end/version + `progress` JSONB. **No text column.** |
+| `verse_collections` | per-user (via verse) | Junction `(verse_id, collection_id)` |
 | `shared_collections`, `shared_collection_members`, `shared_collection_verses`, `shared_invites` | per-group | [Shared collections](../features/shared-collections.md#data-model), references only |
 | `invite_handoffs` | server | [Handoff](navigation-and-routing.md#invite-handoff) |
 | `verse_of_month` | global | Public monthly challenge verse, optional `image_url` |
 | `user_intro_presentations` | per-user | [Intro claims](../features/home.md#encouragement-video) |
-| `session_attempts` | per-user, append-only | One row per practice session (or partial early exit). Denormalized — no FK to `user_verses`. |
-| `user_stats` | per-user | Cron-precomputed: `total_words_mastered`, and `avg_time_per_word_ms` for users with 600+ words mastered. |
-| `popular_ranges` | global | Cron-aggregated top 1000 mastered verse ranges across all users |
+| `session_attempts` | per-user, append-only | One row per session, full or partial. No FK. |
+| `user_stats` | per-user | Cron-precomputed: `total_words_mastered`, and `avg_time_per_word_ms` for users with 600+ mastered. |
+| `popular_ranges` | global | Cron-aggregated top 1000 mastered ranges, all users |
 | `device_tokens` | per-user | Expo push tokens |
 | `notification_preferences` | per-user | Reminder settings and per-day fired markers |
 | `notification_log` | per-user | Send log, pruned after 30 days |
 | `feedback_reports` | per-user, insert only | [Feedback](../features/feedback.md) |
 
-Notification tables are covered in `docs/features/notifications.md`.
+Notifications: `docs/features/notifications.md`.
 
 ## Per-table detail
 
@@ -61,7 +61,7 @@ column grants: grant each new column.
 Migration: `002_user_data.sql` (created), `005_user_verses_no_text.sql`
 (text column dropped), `016_sort_and_last_practiced.sql`
 (`last_practiced_at`), `021_verse_study_prefs.sql` (`last_chunk_size`,
-`last_difficulty`)
+`last_difficulty`), `20261211163837_typing_mode.sql` (`last_mode`)
 
 | Column | Type | Notes |
 |---|---|---|
@@ -75,6 +75,7 @@ Migration: `002_user_data.sql` (created), `005_user_verses_no_text.sql`
 | `last_practiced_at` | TIMESTAMPTZ | nullable; last session, full or partial, any difficulty; cleared on progress reset |
 | `last_chunk_size` | INT | nullable; last chunk size chosen on the setup screen |
 | `last_difficulty` | TEXT | nullable; `easy` \| `medium` \| `hard`; last difficulty chosen on the setup screen |
+| `last_mode` | TEXT | nullable; `voice` \| `typing`; NULL = voice |
 | `deleted_at` | TIMESTAMPTZ | soft delete |
 | `updated_at` | TIMESTAMPTZ | auto-updated |
 
@@ -86,7 +87,7 @@ Indexes (plus the unique `(user_id, client_id)`):
 - `idx_user_verses_unique_verse (user_id, book, chapter, verse_start, verse_end, version) WHERE deleted_at IS NULL`
   — per version; the client keeps one row per reference (`bible-versions.md`)
 
-`progress` JSONB shape (canonical default is `DEFAULT_PROGRESS` in
+`progress` JSONB shape (default: `DEFAULT_PROGRESS` in
 `lib/storage/index.ts`):
 
 ```ts
@@ -134,7 +135,7 @@ Migration `006_verse_collections_junction.sql` replaces `user_verses.collection_
 
 Unique: `(verse_id, collection_id)`. Indexes on both FKs.
 
-RLS uses `EXISTS` on `user_verses.user_id` to require verse ownership for reads, inserts and deletes; an insert also needs the caller's collection.
+RLS requires verse ownership (`EXISTS` on `user_verses.user_id`) to read, insert and delete; an insert also needs the caller's collection.
 
 A verse can be in many collections; see `delete_verse` for leaving the last.
 
@@ -164,7 +165,8 @@ Licensing limits, eviction, `text_rev` and the known gaps:
 ### `session_attempts`
 
 Migration: `009_session_attempts.sql`, `010_add_word_count.sql`
-(`word_count`)
+(`word_count`), `20261211163837_typing_mode.sql` (`mode`,
+`typing_duration_ms`, check `session_attempts_typing_ceiling`)
 
 | Column | Type | Notes |
 |---|---|---|
@@ -175,6 +177,8 @@ Migration: `009_session_attempts.sql`, `010_add_word_count.sql`
 | `accuracy` | DECIMAL | final session score (0–100) |
 | `recording_duration_ms` | INT | nullable; sum of all chunk recordings |
 | `word_count` | INT | nullable; verse word count at attempt time |
+| `mode` | TEXT | nullable; `voice` \| `typing`; NULL = voice |
+| `typing_duration_ms` | INT | nullable; at most `word_count` × 5 s |
 
 Indexes:
 - `idx_session_attempts_user_date (user_id, created_at DESC)` — recent
@@ -194,8 +198,8 @@ edge function rate limiter. Unique on `(user_id, date)`. Each
 (see `docs/architecture/edge-functions.md`).
 
 `subscriptions` (migration 001): one row per user. `tier` is `free` or
-`supporter`. A NULL `expires_at` never expires. Read
-by the edge function via `getUserTier()` to apply rate limits.
+`supporter`. A NULL `expires_at` never expires. The edge
+function's `getUserTier()` reads it for rate limits.
 
 ### `verse_of_month`, `popular_ranges`, `user_stats`
 
@@ -225,13 +229,13 @@ users). Rules: [insights.md](../features/insights.md).
 | `update_popular_ranges()`, `update_user_stats()` | SECURITY DEFINER, cron only | rebuild `popular_ranges`, `user_stats` |
 | `delete_own_account()` | SECURITY DEFINER, signed in, `search_path ''` | orders account deletion across tables |
 | `orphaned_feedback_photos()` | SECURITY DEFINER, service role only | [sweep](../features/feedback.md) |
-| `register_device_token(token, platform)` | fn (SECURITY DEFINER) | assigns token to caller, including reassignment |
+| `register_device_token(token, platform)` | fn (SECURITY DEFINER) | assigns token to caller, even if taken |
 | `reorder_collections` | invoker, authenticated only | saves full custom order atomically |
 | `copy_verse_to_collection` | invoker, authenticated only | checks both owners (junction RLS checks only the verse's) |
 | `add_verse`, `delete_verse`, `delete_collection`, `save_verse_progress` | invoker, signed in | [add](../features/adding-verses.md#verse-identity), [delete](../features/library.md#deleting-a-verse), [progress](../features/review.md#what-a-session-writes) |
 | shared collection functions | invoker wrappers | [table](../features/shared-collections.md#functions) |
 | `get_cron_secret()` | fn (SECURITY DEFINER), service role only | reads `cron_secret` from Vault |
-| `local_time_in_tz(tz)` | fn | local time in an IANA zone, UTC if the name is unknown |
+| `local_time_in_tz(tz)` | fn | local time in an IANA zone, UTC if unknown |
 | `verse_cache_stats` | view | per-version cache stats |
 | `get_votm_mastery_count(book, chapter, vs, ve)` | SECURITY DEFINER, anyone, `search_path ''` | [Verse of the Month count](../features/home.md#the-card) |
 
@@ -250,7 +254,7 @@ auth.users
  │     └── verse_collections (junction) ─── user_verses (soft-delete, no text)
  │                                               │
  │                                               └── (references) verse_cache (shared, LRU)
- ├── session_attempts (append-only, denormalized — no FK to user_verses)
+ ├── session_attempts (append-only, no FK)
  ├── user_stats (cron-computed)
  ├── usage_daily
  ├── subscriptions
@@ -266,25 +270,24 @@ app_config       (service role only)
 
 ## Soft-delete semantics
 
-Soft delete is asymmetric and intentional:
+Soft delete is asymmetric on purpose:
 
 - **`user_collections`**: soft-deleted (`deleted_at IS NOT NULL`).
   The "My Verses" default collection cannot be deleted at all
   (client guard in `SwipeableCollectionCard`, store guard in
   `deleteCollection`).
 - **`user_verses`**:
-  - If the verse is mastered (`progress.hard.completed === true`),
-    soft-delete so it stays visible in the virtual `mastered`
-    collection.
-  - If not mastered AND not in any other collection, hard-delete (the
-    delete guard refuses it otherwise).
-  - If still in another collection, just remove the junction row
-    (the verse remains active in the other collection).
+  - Mastered (`progress.hard.completed === true`): soft-delete, so it
+    stays visible in the virtual `mastered` collection.
+  - Not mastered and in no other collection: hard-delete (the delete
+    guard refuses it otherwise).
+  - Still in another collection: remove only the junction row (the
+    verse stays active in the other collection).
 - **`session_attempts`**: never deleted, except with the account.
 
 The unique index on `user_verses` is partial (`WHERE deleted_at IS
 NULL`), so the database alone wouldn't stop a second row for a
-soft-deleted verse; `add_verse` restores it instead.
+soft-deleted verse; `add_verse` restores it.
 
 ## Migration safety (invariant 11)
 
@@ -366,9 +369,9 @@ also re-dates new files to sort after prod's newest. See
 ## Decisions
 
 - 2025-12-24 · `session_attempts` keeps its own verse columns and no FK to `user_verses` · Attempts must survive verse deletion for analytics.
-- 2026-08-25 · Study prefs are columns, not `progress` keys · Progress writes are whole-object read-modify-write through `parseProgress`, which strips unknown keys, so old clients would clobber a JSONB key and Reset Progress would wipe it.
-- 2026-08-25 · `verse_cache`, `app_config` and `verse_cache_stats` locked to the service role (020) · Clients never query them directly, so this is safe for old clients.
+- 2026-08-25 · Study prefs are columns, not `progress` keys · Progress writes are whole-object read-modify-write through `parseProgress`, which strips unknown keys: old clients would clobber a JSONB key, and Reset Progress wipe it.
+- 2026-08-25 · `verse_cache`, `app_config` and `verse_cache_stats` locked to the service role (020) · No client queries them, so old clients are safe.
 - 2026-11-11 · Account settings live in `profiles`, not auth metadata · RLS-guarded, additive, room for display names.
-- 2026-11-14 · Old apps' unsafe verse delete is refused by a trigger · Old clients stay in the wild; it refuses only a delete that would drop a collection link nothing else holds, which no current path does.
-- 2026-11-14 · Owner policies are signed-in only with `(select auth.uid())`; "Service role can manage" policies dropped · The sub-select runs once per query, and the service role bypasses RLS anyway.
-- 2026-11-21 · Hand edits on prod recorded in `20261121160000_prod_drift_fix.sql`; `get_tier_and_usage` dropped · `npm run doctor` showed prod drift. The RPC had no caller and let any client read any user's tier and usage.
+- 2026-11-14 · Old apps' unsafe verse delete is refused by a trigger · Old clients stay in the wild; it refuses only a delete dropping a collection link nothing else holds, which no current path does.
+- 2026-11-14 · Owner policies are signed-in only with `(select auth.uid())`; "Service role can manage" policies dropped · The sub-select runs once per query; the service role bypasses RLS anyway.
+- 2026-11-21 · Hand edits on prod recorded in `20261121160000_prod_drift_fix.sql`; `get_tier_and_usage` dropped · `npm run doctor` showed prod drift. The RPC had no caller and let any client read anyone's tier and usage.

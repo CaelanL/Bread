@@ -1,0 +1,70 @@
+# reader-a types a few letters on Easy and leaves (nothing is saved), then types all of Psalm 23:1-3 on
+# Hard as one chunk: an empty card with a caret, a peek, no Retry on a single chunk, and a results page
+# marked typed with no pass line. One typed attempt is saved and progress stays as it was.
+appId: com.caelanliu.biblemem
+name: typing-finish
+tags: [fresh-seed]
+---
+- runFlow: subflows/open-app.yaml
+- openLink: com.biblemem://dev-sign-in?as=reader-a&next=%2F(tabs)%2F(library)%2Fsetup%2Fseed-psalm-23-1-3
+- extendedWaitUntil:
+    visible: "Start session.*"
+    timeout: 20000
+- tapOn:
+    id: "mode-typing"
+- tapOn: "Start typing.*"
+- extendedWaitUntil:
+    visible: "Verse 1"
+    timeout: 30000
+- inputText: "a"
+- inputText: "s"
+- inputText: "d"
+- takeScreenshot: typing-finish-1-easy-mid-chunk
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "Start typing.*"
+    timeout: 20000
+- tapOn: "Hard.*"
+- tapOn: "All"
+- tapOn: "Start typing.*"
+- extendedWaitUntil:
+    visible:
+      id: "typing-caret"
+    timeout: 30000
+- inputText: "a"
+- inputText: "s"
+- inputText: "d"
+- takeScreenshot: typing-finish-2-hard-mid-chunk
+# A peek changes only the view in typing (R8-1): no "Revealed" note, and the results keep the typed score.
+- tapOn: "Show words"
+- repeat:
+    while:
+      notVisible:
+        id: "typing-result-card"
+    times: 200
+    commands:
+      - inputText: "a"
+- assertNotVisible:
+    id: "retry-button"
+- assertNotVisible: "Revealed.*"
+- assertVisible:
+    id: "exit-session-button"
+- takeScreenshot: typing-finish-3-peeked-result-card
+- tapOn:
+    id: "next-button"
+- extendedWaitUntil:
+    visible: "Typed practice"
+    timeout: 10000
+# The typed score (5 of 38 words), not 0: the peek above doesn't taint a typed chunk.
+- assertVisible: "Score 13 percent"
+- assertNotVisible: ".*passed.*"
+- assertNotVisible: "90% to pass"
+- takeScreenshot: typing-finish-4-results
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Start typing.*"
+    timeout: 20000
+- runScript:
+    file: scripts/typing-session.js
+    env:
+      DIFFICULTY: hard

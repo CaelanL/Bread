@@ -41,7 +41,7 @@ It and `get_total_time_studied` run as the caller (`security invoker`, under RLS
 
 ## Time studied
 
-`get_total_time_studied` sums `session_attempts.recording_duration_ms`, treating nulls as nothing. It includes partial attempts. `formatTimeStudied` shows `Xh Ym` under 100 hours and `X.Xh` above.
+`get_total_time_studied` sums `session_attempts.recording_duration_ms` and `typing_duration_ms` into one total, treating nulls as nothing (`supabase/migrations/20261211163837_typing_mode.sql`). It includes partial attempts, voice and typed. What a typed session's time is: [typing.md](typing.md#typing-time). `formatTimeStudied` shows `Xh Ym` under 100 hours and `X.Xh` above.
 
 ## Time to master a verse
 
@@ -49,8 +49,8 @@ It and `get_total_time_studied` run as the caller (`security invoker`, under RLS
 
 The `update-user-stats` cron job runs `update_user_stats()` at `0 */6 * * *` (`supabase/migrations/011_user_stats_cron.sql`). It works only from `session_attempts`:
 
-- **`total_words_mastered`:** the sum of `word_count` over each verse's first Hard attempt at 90 or more, per range. A verse mastered in two translations counts once, since a verse follows the account translation (`docs/architecture/bible-versions.md`). Test: `supabase/tests/account-translation.test.sql`.
-- **`avg_time_per_word_ms`:** for each of those verses, all recording time up to that attempt, in any version, divided by `word_count`, then averaged. Attempts with a null `word_count` don't count.
+- **`total_words_mastered`:** the sum of `word_count` over each verse's first voice Hard attempt at 90 or more, per range. A typed attempt (`mode = 'typing'`) is never the mastering one. A verse mastered in two translations counts once, since a verse follows the account translation (`docs/architecture/bible-versions.md`). Test: `supabase/tests/account-translation.test.sql`.
+- **`avg_time_per_word_ms`:** for each of those verses, all recording and typing time up to that attempt, in any version, divided by `word_count`, then averaged. Attempts with a null `word_count` don't count, and a verse with no time on any attempt stays out of the average. Test: `supabase/tests/typing-mode.test.sql`.
 - **The threshold:** the average is written only when `total_words_mastered` reaches `stats_min_words` in `app_config`, default 600. Below that it is too noisy.
 
 ## Popular Verses
@@ -69,7 +69,7 @@ Tapping a row opens `VerseExpandModal` with the text in the user's current versi
 
 ## Logging attempts
 
-`logSessionAttempt` in `lib/api/analytics.ts` inserts one `session_attempts` row. `hooks/use-study-session.ts` calls it when a session finishes, and on early exit if at least one chunk is done. Leaving with no chunk done logs nothing.
+`logSessionAttempt` in `lib/api/analytics.ts` inserts one `session_attempts` row. `hooks/use-study-session.ts` calls it when a session finishes, and on early exit if at least one chunk is done, as `planSessionSave` (`lib/session-save.ts`) decides. Leaving with no chunk done logs nothing. A voice row leaves `mode` and `typing_duration_ms` null, as old clients do; a typed row sets `mode = 'typing'` and `typing_duration_ms`, with no recording time.
 
 ## Rules
 

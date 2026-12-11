@@ -34,7 +34,7 @@ interface ResultCardProps {
   reported?: boolean;
 }
 
-const STATUS_CONFIG = {
+export const STATUS_CONFIG = {
   success: {
     icon: 'checkmark.circle.fill' as const,
     label: 'Perfect!',
@@ -62,7 +62,7 @@ export function getScoreColor(score: number): string {
   return STATUS_CONFIG[getStatus(score)].color;
 }
 
-function getStatusColors(status: ResultStatus, isDark: boolean) {
+export function getStatusColors(status: ResultStatus, isDark: boolean) {
   const color = STATUS_CONFIG[status].color;
   return {
     bg: isDark ? `${color}1a` : `${color}14`, // 10% and 8% opacity
@@ -74,7 +74,7 @@ function getStatusColors(status: ResultStatus, isDark: boolean) {
 /**
  * Custom entering animation for the result card
  */
-const customEntering = () => {
+export const customEntering = () => {
   'worklet';
   const animConfig = { duration: Motion.expandMs, easing: Easing.bezier(...Motion.easing) };
   return {
