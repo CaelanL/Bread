@@ -11,10 +11,10 @@ import {
   type ResultsPageItem,
   parseVerseIntoChunks,
   calculateFinalScore,
-  calculatePartialScore,
   createResultsPageItem,
 } from '@/lib/study-chunks';
 import { processRecording as processRecordingApi, logSessionAttempt } from '@/lib/api';
+import { planSessionSave, type StudyMode } from '@/lib/session-save';
 import { showErrorToast } from '@/lib/toast';
 import { getChunkReview, saveChunkResult, scoredAlignments, type ChunkResults } from '@/lib/transcription/chunk-results';
 import type { RecordingState, RecordingSubmission } from '@/lib/transcription/recording-controls';
@@ -24,6 +24,7 @@ interface UseStudySessionOptions {
   verseId: string;
   difficulty: Difficulty;
   chunkSize: number;
+  mode: StudyMode;
 }
 
 interface UseStudySessionReturn {
@@ -78,6 +79,7 @@ export function useStudySession({
   verseId,
   difficulty,
   chunkSize,
+  mode,
 }: UseStudySessionOptions): UseStudySessionReturn {
   // With the verse and its text already in memory, the first frame shows it, with no loader.
   const [initial] = useState(() => sessionFromMemory(verseId, difficulty, chunkSize));
@@ -94,6 +96,8 @@ export function useStudySession({
   const flatListRef = useRef<FlatList>(null);
   const peekedChunksRef = useRef<ReadonlySet<number>>(new Set());
   const savedAttemptRef = useRef(false);
+  // Typed: the time of every finished attempt, retries included.
+  const typedAttemptsRef = useRef<number[]>([]);
 
   const hydrated = useHydrated();
   // What the chunks were built for, so a seeded first frame isn't rebuilt (masks stay frozen).
@@ -151,6 +155,23 @@ export function useStudySession({
     peekedChunksRef.current = new Set([...peekedChunksRef.current, index]);
   }, []);
 
+  // Runs what planSessionSave decided: both writes fire-and-forget, so neither blocks the screen.
+  const persist = useCallback(({ progress, attempt }: ReturnType<typeof planSessionSave>) => {
+    if (progress) {
+      useAppStore.getState()
+        .updateVerseProgress(verseId, difficulty as StorageDifficulty, progress.score, progress.fullSession)
+        .catch((e) => {
+          console.error('[STUDY] Failed to update progress:', e);
+          showErrorToast('Failed to save your progress.');
+        });
+    }
+    if (attempt) logSessionAttempt(attempt).catch((e) => console.error('[STUDY] Failed to log attempt:', e));
+  }, [verseId, difficulty]);
+
+  const saveBase = useCallback((sessionVerse: SavedVerse) => ({
+    mode, verse: sessionVerse, difficulty, chunkSize, chunks, typedAttemptsMs: typedAttemptsRef.current,
+  }), [mode, difficulty, chunkSize, chunks]);
+
   const processRecording = useCallback(async (
     { index, isRetry, recording, liveSession, isCurrent }: RecordingSubmission,
     isPeeked: boolean
@@ -185,39 +206,17 @@ export function useStudySession({
 
     if (result.scored && nextResults.size === chunks.length && !savedAttemptRef.current) {
       savedAttemptRef.current = true;
-      const finalScoreValue = calculateFinalScore(scoredAlignments(nextResults));
-
-      // Update progress in Zustand store (writes to Supabase + updates
-      // local state). Fire-and-forget like the saveAndExit and
-      // logSessionAttempt call sites — awaiting here held the spinner
-      // through a full DB round-trip before showing the final score.
-      if (verseId && difficulty && verse) {
-        useAppStore.getState().updateVerseProgress(verseId, difficulty as StorageDifficulty, finalScoreValue, true)
-          .catch(e => {
-            console.error('[STUDY] Failed to update progress:', e);
-            showErrorToast('Failed to save your progress.');
-          });
-
-        // Log session attempt for analytics (fire-and-forget, don't block UI)
-        const sessionDurationMs = totalRecordingDurationMs + durationMs;
-        const wordCount = verse.text ? verse.text.split(/\s+/).filter(Boolean).length : undefined;
-        logSessionAttempt({
-          book: verse.book,
-          chapter: verse.chapter,
-          verseStart: verse.verseStart,
-          verseEnd: verse.verseEnd,
-          version: verse.version,
-          difficulty,
-          chunkSize,
-          accuracy: finalScoreValue,
-          recordingDurationMs: sessionDurationMs,
-          wordCount,
-        }).catch(e => console.error('[STUDY] Failed to log attempt:', e));
+      if (verse) {
+        persist(planSessionSave({
+          ...saveBase(verse),
+          ending: 'finish',
+          alignments: scoredAlignments(nextResults),
+          recordingDurationMs: totalRecordingDurationMs + durationMs,
+        }));
       }
-
       setShowResults(true);
     }
-  }, [chunks, chunkResults, verseId, difficulty, verse, chunkSize, totalRecordingDurationMs]);
+  }, [chunks, chunkResults, verse, totalRecordingDurationMs, persist, saveBase]);
 
   // Navigation actions
   const goToNext = useCallback(() => {
@@ -251,42 +250,22 @@ export function useStudySession({
   }, []);
 
   const saveAndExit = useCallback(() => {
-    // Only save if at least one chunk completed AND not already fully completed
-    // (full completion already saves in processRecording)
-    if (!savedAttemptRef.current && completedChunks.size > 0 && !allChunksCompleted && verse && verseId && difficulty) {
+    // A finished session saved already; an exit saves a partial only with a finished chunk.
+    if (!savedAttemptRef.current && !allChunksCompleted && verse) {
       savedAttemptRef.current = true;
-      // Calculate partial score (treats uncompleted chunks as missing)
-      const partialScore = calculatePartialScore(chunks, completedChunks, scoredAlignments(chunkResults));
-
       // Fire-and-forget: the Supabase round-trip must not block dismissal
       // (awaiting it here froze the X button for the full network latency).
       // A failure toasts; the toast is mounted at the root, so it shows after dismissal.
-      useAppStore
-        .getState()
-        .updateVerseProgress(verseId, difficulty as StorageDifficulty, partialScore)
-        .catch((e) => {
-          console.error('[STUDY] Failed to update progress:', e);
-          showErrorToast('Failed to save your progress.');
-        });
-
-      // Log session attempt (fire-and-forget)
-      const wordCount = verse.text ? verse.text.split(/\s+/).filter(Boolean).length : undefined;
-      logSessionAttempt({
-        book: verse.book,
-        chapter: verse.chapter,
-        verseStart: verse.verseStart,
-        verseEnd: verse.verseEnd,
-        version: verse.version,
-        difficulty,
-        chunkSize,
-        accuracy: partialScore,
+      persist(planSessionSave({
+        ...saveBase(verse),
+        ending: 'exit',
+        alignments: scoredAlignments(chunkResults),
         recordingDurationMs: totalRecordingDurationMs,
-        wordCount,
-      }).catch(e => console.error('[STUDY] Failed to log attempt:', e));
+      }));
     }
 
     router.back();
-  }, [completedChunks, allChunksCompleted, verse, verseId, difficulty, chunks, chunkResults, chunkSize, totalRecordingDurationMs]);
+  }, [allChunksCompleted, verse, chunkResults, totalRecordingDurationMs, persist, saveBase]);
 
   return {
     verse,

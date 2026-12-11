@@ -145,13 +145,15 @@ export default function StudySessionScreen() {
 }
 
 function StudySession() {
-  const { id, difficulty, chunkSize: chunkSizeParam, demo } = useLocalSearchParams<{
+  const { id, difficulty, chunkSize: chunkSizeParam, demo, mode: modeParam } = useLocalSearchParams<{
     id: string;
     difficulty: Difficulty;
     chunkSize: string;
     demo?: string;
+    mode?: string;
   }>();
   const chunkSize = parseInt(chunkSizeParam ?? '1', 10);
+  const typing = modeParam === 'typing';
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? 'light'];
   const isDark = colorScheme === 'dark';
@@ -165,6 +167,7 @@ function StudySession() {
     verseId: id ?? '',
     difficulty: difficulty ?? 'easy',
     chunkSize,
+    mode: typing ? 'typing' : 'voice',
   });
   const { currentIndex, setCurrentIndex } = session;
 

@@ -19,6 +19,9 @@ export interface SessionAttemptData {
   accuracy: number;
   recordingDurationMs?: number;
   wordCount?: number;
+  /** Typed sessions only; a voice row leaves both unset, as old clients do. */
+  mode?: 'typing';
+  typingDurationMs?: number;
 }
 
 /**
@@ -43,6 +46,7 @@ export async function logSessionAttempt(data: SessionAttemptData): Promise<void>
     accuracy: data.accuracy,
     recording_duration_ms: data.recordingDurationMs,
     word_count: data.wordCount,
+    ...(data.mode && { mode: data.mode, typing_duration_ms: data.typingDurationMs }),
   });
 
   if (error) {
