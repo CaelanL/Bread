@@ -771,6 +771,7 @@ function StudySession() {
               <Pressable
                 style={[styles.nextButton, { backgroundColor: buttonBg }]}
                 onPress={session.goToNext}
+                testID="next-button"
               >
                 <Text style={styles.nextButtonText}>
                   {session.allChunksCompleted ? 'See Results' : 'Next'}

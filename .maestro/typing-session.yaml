@@ -40,7 +40,8 @@ tags: [fresh-seed]
     commands:
       - inputText: "a"
 - assertVisible: ".* of .* words right"
-- assertVisible: "Next"
+- assertVisible:
+    id: "next-button"
 - takeScreenshot: typing-session-3-result-card
 # Retry brings the keyboard back and starts the chunk over; its card says it doesn't count (R9-1).
 - tapOn:
@@ -56,7 +57,8 @@ tags: [fresh-seed]
       - inputText: "a"
 - assertVisible: "Retries don't affect your score"
 - takeScreenshot: typing-session-4-retry-card
-- tapOn: "Next"
+- tapOn:
+    id: "next-button"
 - extendedWaitUntil:
     visible: "Verse 2"
     timeout: 10000

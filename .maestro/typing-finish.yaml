@@ -50,7 +50,8 @@ tags: [fresh-seed]
 - assertVisible:
     id: "exit-session-button"
 - takeScreenshot: typing-finish-3-peeked-result-card
-- tapOn: "See Results"
+- tapOn:
+    id: "next-button"
 - extendedWaitUntil:
     visible: "Typed practice"
     timeout: 10000
