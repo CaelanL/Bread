@@ -72,6 +72,7 @@ test('npm run release --dry-run stops before the merge and never changes prod', 
     const pushes = calls.filter(call => call.startsWith('supabase db push'))
     assert.equal(pushes.length, 1)
     assert.match(pushes[0], /--dry-run/)
+    assert.match(pushes[0], /--skip-vault/, 'never writes Vault secrets to prod')
     assert.ok(!calls.some(call => call.startsWith('supabase functions deploy')), 'no function deployed')
     assert.ok(!calls.some(call => call.startsWith('gh pr merge') || call.startsWith('gh pr create')), 'no PR opened or merged')
   } finally {
