@@ -14,7 +14,7 @@ for mastery. The session screen, chunks, peek, Retry and the results page are vo
 | Clock | `lib/typing/clock.ts` | Typing time per attempt, the session total and its ceiling |
 | Saving | `lib/session-save.ts` (`planSessionSave`) | What either mode saves on finish and on X |
 | Keystrokes | `hooks/use-typing.ts` (`useTyping`) | The attempt being typed, its clock, Retry |
-| Screen | `app/session.tsx`, `components/study/typing/` | `TypingCard`, `TypingBar`, `TypingInput`, `DevTypingClock` |
+| Screen | `app/session.tsx`, `components/study/typing/` | `TypingCard`, `TypingBar`, `TypingInput` |
 | Tests | `lib/typing/*.test.ts`, `lib/session-save.test.ts`, `supabase/tests/typing-mode.test.sql` | |
 
 The session route carries `mode=typing`. With it, the screen never touches the mic, the audio
@@ -82,10 +82,12 @@ or not reached is `missing`, nothing is `added`. It goes through the existing `c
   at the word's width from the start, so nothing moves. A filled blank keeps a faint line.
 - **Hard:** an empty card with a bronze caret; words appear as they're judged.
 - The next word has a bronze underline (a blank's line turns bronze); a wrong word a red one.
+- Words joined by a dash show and color on their own (`displayPieces`): "world—and" shows "world—"
+  once its w is typed, and a wrong a turns only "and" red. Each sits inside its display word's width.
 - **Peek** works as voice: on Medium and Hard a reveal taints the chunk, which then scores every word
   missing; Easy's eye cycles show, some, all with no taint.
 - **After a chunk,** `TypingBar` sits above the keyboard, which stays up: score and "8/9 words" over
-  the label ("Revealed" or "Retry" for those), Retry (not on a single chunk; display-only) and Next. Return acts as Next. Swiping is locked
+  the label ("Revealed — this chunk won't count", as on voice's card, or "Retry"), Retry (not on a single chunk; display-only) and Next. Return acts as Next. Swiping is locked
   from a chunk's first letter until its last; a Retry not yet begun is dropped on a swipe.
 - When every chunk is done the keyboard goes down. The results page (`SessionFinish` with `typed`)
   shows the score and "Typed practice", with no pass line, 90 mark, title or haptic.
@@ -117,9 +119,6 @@ unfold keep the typed words, the clock and the keyboard: one tree, and the input
   `typing_duration_ms = word_count * 5000` finds those rows; the database refuses anything larger
   (`session_attempts_typing_ceiling`, [data-model.md](../architecture/data-model.md#session_attempts)).
 
-`DevTypingClock` shows the current chunk's time, the open gap and the session total on the session
-screen in development builds, for the device check. It goes before merge.
-
 ## What a typed session saves
 
 `planSessionSave` (`lib/session-save.ts`):
@@ -136,7 +135,7 @@ screen in development builds, for the device check. It goes before merge.
 ## Browser checks
 
 - `npm run sim -- flow typing-session`: Psalm 23:1-3 on Medium, 1-verse chunks: the switch, "Start
-  typing" and the practice line, blanks filling (`typing-word-filled`), a tap on the verse keeping the keyboard, the result bar, Next, X after two chunks. Then one typed
+  typing" and the practice line, blanks filling (`typing-word-filled`), a tap on the verse keeping the keyboard, the result bar, Next, a peeked second chunk's "Revealed — this chunk won't count", X after two chunks. Then one typed
   row with typing time inside the ceiling and no recording time, progress and `last_practiced_at`
   unchanged, `last_mode = 'typing'` (`.maestro/scripts/typing-session.js`), and setup still reads "Start
   typing".
@@ -145,8 +144,11 @@ screen in development builds, for the device check. It goes before merge.
 - `npm run sim -- shot "/dev-session?s=seed-psalm-23-1-3,medium,1,,typing" --as reader-a`: Medium blanks
   with the keyboard up. The dev sign-in hop keeps only the first query param, so typed sessions open
   through `/dev-session`.
-- Real device: lock mid-chunk, switch apps, leave it a minute, and watch the readout add at most 20 s
-  each.
+- Words joined by a dash: add Ephesians 2:5 (ESV) to reader-a, then shoot
+  `/dev-session?s=<its client id>,hard,1,mid15x,typing`: "Christ—" in black, "by" alone in red; `mid14`
+  shows "Christ—" with no "by".
+- Real device: lock mid-chunk, switch apps, leave it a minute, finish, and the row's
+  `typing_duration_ms` gains at most 20 s for each.
 
 ## Decisions
 
@@ -164,3 +166,4 @@ screen in development builds, for the device check. It goes before merge.
 - 2026-12-11 · On wide, the typed card's band runs down to the bar, not to voice's 130 pt control strip · With the keyboard up, voice's strip cut the card to one line.
 - 2026-12-11 · A Retry finished after the session's save adds no typing time · Voice's recording time stops at the write too; one rule for both modes (review F14).
 - 2026-12-11 · `last_mode` saves like the other study prefs: fire-and-forget, no rollback, no error · A lost write costs only the default next time; a new error path for it alone isn't worth it (review F15).
+- 2026-12-11 · The typed card and bar pad `insets.right`; voice's page doesn't · On the closed Duo's outer display the typed card sits high enough to run under the right-edge status bar, voice's centered card already clears it (review F7).

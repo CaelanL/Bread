@@ -61,8 +61,6 @@ interface UseStudySessionReturn {
   // Recording result handler
   processRecording: (submission: RecordingSubmission, isPeeked: boolean) => Promise<void>;
   submitTyped: (index: number, result: RecordingScore, typedMs: number, isPeeked: boolean) => void;
-  /** Typed: every finished attempt's time so far (the dev readout). */
-  getTypedAttemptsMs: () => readonly number[];
 
   // Refs
   flatListRef: React.RefObject<FlatList | null>;
@@ -152,7 +150,6 @@ export function useStudySession({
     getChunkReview(chunkResults, index, currentIndex, chunks.length, recording);
 
   const getPeekedChunks = useCallback(() => peekedChunksRef.current, []);
-  const getTypedAttemptsMs = useCallback(() => typedAttemptsRef.current, []);
 
   // Replace the set so submit can retain the exact reveal state at the tap.
   const peekChunk = useCallback((index: number) => {
@@ -310,7 +307,6 @@ export function useStudySession({
     saveAndExit,
     processRecording,
     submitTyped,
-    getTypedAttemptsMs,
     flatListRef,
   };
 }

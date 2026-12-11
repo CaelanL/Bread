@@ -5,7 +5,6 @@ import { VerseCard } from '@/components/study/VerseCard';
 import { ResultCard, getScoreColor } from '@/components/study/ResultCard';
 import { RecordingBar } from '@/components/study/RecordingBar';
 import { SessionFinish } from '@/components/study/SessionFinish';
-import { DevTypingClock } from '@/components/study/typing/DevTypingClock'; // dev-readout: remove before merge
 import { TYPING_BAR_HEIGHT, TypingBar } from '@/components/study/typing/TypingBar';
 import { TypingCard } from '@/components/study/typing/TypingCard';
 import { TypingInput } from '@/components/study/typing/TypingInput';
@@ -653,6 +652,8 @@ function StudySession() {
           <View style={[
             styles.cardsArea,
             styles.cardsTop,
+            // Below its header, the typed card would run under the closed Duo's right-edge status bar; 0 on every iPhone.
+            { paddingRight: insets.right },
             wide && [styles.cardsWide, { top: insets.top + WIDE_CARDS.top, bottom: WIDE_CARDS.typedBottom, left: cardsSide, right: cardsSide }],
           ]}>
             <TypingCard
@@ -890,15 +891,7 @@ function StudySession() {
           const review = session.getChunkReview(currentIndex, reviewState);
           return (
             <>
-              {/* dev-readout: remove before merge */}
-              {__DEV__ && (
-                <DevTypingClock
-                  clock={typed.attempt?.clock}
-                  getAttemptsMs={session.getTypedAttemptsMs}
-                  wordCount={session.verse?.text?.split(/\s+/).filter(Boolean).length ?? 0}
-                />
-              )}
-              <View style={styles.typingBarSlot}>
+              <View style={[styles.typingBarSlot, { paddingRight: insets.right }]}>
                 {review.canContinue && review.display && (
                   <TypingBar
                     result={review.display}
