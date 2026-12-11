@@ -26,7 +26,8 @@ recording bar isn't rendered.
 `ModeSwitch` sits beside Start (`mode-voice`, `mode-typing`). The mode is remembered per verse in
 `user_verses.last_mode`, beside difficulty and chunk size ([remembered
 prefs](study-session.md#remembered-prefs)), so one verse can be saved on typing and another on voice.
-Nothing saved reads as voice. Reset Progress leaves it alone.
+Nothing saved reads as voice. Reset Progress leaves it alone. Like the other prefs, `setVerseStudyPrefs`
+writes it fire-and-forget with no error shown, so a lost write means voice next time.
 
 ## Judging
 
@@ -108,7 +109,9 @@ unfold keep the typed words, the clock and the keyboard: one tree, and the input
   letter starts a new gap from nothing. So a lock, an app switch or a week away adds at most 20 s.
 - A chunk of n words is at most (n − 1) × 20 s. Time before the first letter and on the result bar
   counts nothing.
-- Only finished attempts count, retries included (`sessionTypingMs`).
+- Only finished attempts count, retries included (`sessionTypingMs`), up to the session's save. A Retry
+  finished after the save isn't in the row, as for voice's recording time ([session
+  attempts](study-session.md#finishing-a-session)).
 - **Ceiling:** a session's typing time is at most `word_count × 5 s` (`CEILING_MS_PER_WORD`), the same
   word count the row stores. Over it, the app saves exactly the ceiling, so
   `typing_duration_ms = word_count * 5000` finds those rows; the database refuses anything larger
@@ -159,3 +162,5 @@ screen in development builds, for the device check. It goes before merge.
 - 2026-12-11 · Taps on the typed page keep the keyboard, and the field refocuses on any blur mid-chunk · A tap on the verse dropped the keyboard with swiping locked, so only X brought it back (review F1).
 - 2026-12-11 · A failed typed save toasts; voice still toasts only its progress write · A typed session's only write is its attempt row (invariant 10, review F2).
 - 2026-12-11 · On wide, the typed card's band runs down to the bar, not to voice's 130 pt control strip · With the keyboard up, voice's strip cut the card to one line.
+- 2026-12-11 · A Retry finished after the session's save adds no typing time · Voice's recording time stops at the write too; one rule for both modes (review F14).
+- 2026-12-11 · `last_mode` saves like the other study prefs: fire-and-forget, no rollback, no error · A lost write costs only the default next time; a new error path for it alone isn't worth it (review F15).

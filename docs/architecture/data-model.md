@@ -9,26 +9,26 @@ Schema: `supabase/migrations/`. Generated columns and types:
 |---|---|---|
 | `profiles` | per-user | account `translation` (`bible-versions.md`), names ([auth](auth.md#display-name)), 2.0 flag ([nav](navigation-and-routing.md#whats-new-in-20)) |
 | `usage_daily` | per-user | Free/Supporter rate-limit counters |
-| `subscriptions` | per-user | Tier (`free` \| `supporter`) with optional expiry |
+| `subscriptions` | per-user | Tier, optional expiry |
 | `verse_cache` | shared | Server-side Bible text cache under ESV/NLT licensing limits ([caching](bible-api-and-caching.md)) |
-| `app_config` | shared | Key/value settings for the stats cron (`stats_min_words`, `stats_cron_schedule`) |
+| `app_config` | shared | Stats cron settings (`stats_min_words`, `stats_cron_schedule`) |
 | `user_collections` | per-user | Editable, soft-deleted; IDs unique per user |
 | `curated_collection_savers` | global | [All-time contribution ledger and access rules](../features/home.md#community-saves) |
-| `user_verses` | per-user | Verse references — book/chapter/verse_start/verse_end/version + `progress` JSONB. **No text column.** |
-| `verse_collections` | per-user (via verse) | Many-to-many junction: `(verse_id, collection_id)` |
+| `user_verses` | per-user | References: book/chapter/verse_start/verse_end/version + `progress` JSONB. **No text column.** |
+| `verse_collections` | per-user (via verse) | Junction `(verse_id, collection_id)` |
 | `shared_collections`, `shared_collection_members`, `shared_collection_verses`, `shared_invites` | per-group | [Shared collections](../features/shared-collections.md#data-model), references only |
 | `invite_handoffs` | server | [Handoff](navigation-and-routing.md#invite-handoff) |
 | `verse_of_month` | global | Public monthly challenge verse, optional `image_url` |
 | `user_intro_presentations` | per-user | [Intro claims](../features/home.md#encouragement-video) |
 | `session_attempts` | per-user, append-only | One row per session, full or partial. No FK. |
-| `user_stats` | per-user | Cron-precomputed: `total_words_mastered`, and `avg_time_per_word_ms` for users with 600+ words mastered. |
-| `popular_ranges` | global | Cron-aggregated top 1000 mastered verse ranges across all users |
+| `user_stats` | per-user | Cron-precomputed: `total_words_mastered`, and `avg_time_per_word_ms` for users with 600+ mastered. |
+| `popular_ranges` | global | Cron-aggregated top 1000 mastered ranges, all users |
 | `device_tokens` | per-user | Expo push tokens |
 | `notification_preferences` | per-user | Reminder settings and per-day fired markers |
 | `notification_log` | per-user | Send log, pruned after 30 days |
 | `feedback_reports` | per-user, insert only | [Feedback](../features/feedback.md) |
 
-Notification tables are covered in `docs/features/notifications.md`.
+Notification tables: `docs/features/notifications.md`.
 
 ## Per-table detail
 
@@ -61,7 +61,7 @@ column grants: grant each new column.
 Migration: `002_user_data.sql` (created), `005_user_verses_no_text.sql`
 (text column dropped), `016_sort_and_last_practiced.sql`
 (`last_practiced_at`), `021_verse_study_prefs.sql` (`last_chunk_size`,
-`last_difficulty`)
+`last_difficulty`), `20261211163837_typing_mode.sql` (`last_mode`)
 
 | Column | Type | Notes |
 |---|---|---|
@@ -87,7 +87,7 @@ Indexes (plus the unique `(user_id, client_id)`):
 - `idx_user_verses_unique_verse (user_id, book, chapter, verse_start, verse_end, version) WHERE deleted_at IS NULL`
   — per version; the client keeps one row per reference (`bible-versions.md`)
 
-`progress` JSONB shape (canonical default is `DEFAULT_PROGRESS` in
+`progress` JSONB shape (default: `DEFAULT_PROGRESS` in
 `lib/storage/index.ts`):
 
 ```ts
@@ -165,7 +165,8 @@ Licensing limits, eviction, `text_rev` and the known gaps:
 ### `session_attempts`
 
 Migration: `009_session_attempts.sql`, `010_add_word_count.sql`
-(`word_count`)
+(`word_count`), `20261211163837_typing_mode.sql` (`mode`,
+`typing_duration_ms`, check `session_attempts_typing_ceiling`)
 
 | Column | Type | Notes |
 |---|---|---|
@@ -197,8 +198,8 @@ edge function rate limiter. Unique on `(user_id, date)`. Each
 (see `docs/architecture/edge-functions.md`).
 
 `subscriptions` (migration 001): one row per user. `tier` is `free` or
-`supporter`. A NULL `expires_at` never expires. Read
-by the edge function via `getUserTier()` to apply rate limits.
+`supporter`. A NULL `expires_at` never expires. The edge
+function's `getUserTier()` reads it for rate limits.
 
 ### `verse_of_month`, `popular_ranges`, `user_stats`
 
@@ -228,13 +229,13 @@ users). Rules: [insights.md](../features/insights.md).
 | `update_popular_ranges()`, `update_user_stats()` | SECURITY DEFINER, cron only | rebuild `popular_ranges`, `user_stats` |
 | `delete_own_account()` | SECURITY DEFINER, signed in, `search_path ''` | orders account deletion across tables |
 | `orphaned_feedback_photos()` | SECURITY DEFINER, service role only | [sweep](../features/feedback.md) |
-| `register_device_token(token, platform)` | fn (SECURITY DEFINER) | assigns token to caller, including reassignment |
-| `reorder_collections` | invoker, authenticated only | saves full custom order atomically |
+| `register_device_token(token, platform)` | fn (SECURITY DEFINER) | assigns token to caller, even if taken |
+| `reorder_collections` | invoker, authenticated only | saves custom order atomically |
 | `copy_verse_to_collection` | invoker, authenticated only | checks both owners (junction RLS checks only the verse's) |
 | `add_verse`, `delete_verse`, `delete_collection`, `save_verse_progress` | invoker, signed in | [add](../features/adding-verses.md#verse-identity), [delete](../features/library.md#deleting-a-verse), [progress](../features/review.md#what-a-session-writes) |
 | shared collection functions | invoker wrappers | [table](../features/shared-collections.md#functions) |
 | `get_cron_secret()` | fn (SECURITY DEFINER), service role only | reads `cron_secret` from Vault |
-| `local_time_in_tz(tz)` | fn | local time in an IANA zone, UTC if the name is unknown |
+| `local_time_in_tz(tz)` | fn | local time in an IANA zone, UTC if unknown |
 | `verse_cache_stats` | view | per-version cache stats |
 | `get_votm_mastery_count(book, chapter, vs, ve)` | SECURITY DEFINER, anyone, `search_path ''` | [Verse of the Month count](../features/home.md#the-card) |
 
@@ -269,7 +270,7 @@ app_config       (service role only)
 
 ## Soft-delete semantics
 
-Soft delete is asymmetric and intentional:
+Soft delete is asymmetric on purpose:
 
 - **`user_collections`**: soft-deleted (`deleted_at IS NOT NULL`).
   The "My Verses" default collection cannot be deleted at all
