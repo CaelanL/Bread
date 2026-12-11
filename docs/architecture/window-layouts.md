@@ -157,6 +157,8 @@ beside it. The rail holds Add, then Edit as a glass word (`GlassButton text`).
 - Library: `npm run sim -- flow duo-library --device duo` on the closed Duo: list, grid, a tile's
   menu, Reorder shows the list, a tile opens its collection; it ends on the grid. Then
   `shot "/(tabs)/(library)" --as reader-c --device duo --display inner` opened: the four-column grid.
+- Search beside the rail: `npm run sim -- flow duo-search --device duo` on the closed Duo: with a long
+  query the field ends before Cancel.
 - Picker: `shot "/(tabs)/(library)/add/Romans/8" --device duo --display inner` opened on its side:
   books with Romans 8 outlined beside the chapter; turned upright: today's chapter screen.
 - Settings: `npm run sim -- flow duo-settings --device duo` on the closed Duo: Settings from the rail, the Send

@@ -131,7 +131,8 @@ and recording are the phone's.
   collapse on video: `?loop=1|<verse id>[,<slow-down>]` (dev builds on the local database) collapses and
   reopens every couple of seconds; record with `xcrun simctl io <duo udid> recordVideo --display=3`. Setup
   straight: `/(tabs)/(library)/setup/seed-john-3-16`. Taps: `flow duo-collection --device ipad`
-  (iPad Pro 13-inch (M5), turned on its side by the flow).
+  (iPad Pro 13-inch (M5), turned on its side by the flow). A setup link over an open collection opens the linked
+  verse on its own: `flow duo-setup-link --device ipad`.
 - Shared collection on wide, opened Duo (shots), as reader-c: `seed-romans-8`, `seed-sermon-mount`
   (ten columns, which fit here without scrolling) and `seed-philippians-4` (the header's 100% sweep),
   each also with `?collapsed=1` and `--dark`. Phone taps: `flow shared-progress shared-grid shared-emblems`.
