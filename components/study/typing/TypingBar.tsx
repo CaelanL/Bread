@@ -26,7 +26,7 @@ export function TypingBar({ result, isPeeked, isRetryResult, canRetry, allDone, 
   return (
     <View testID="typing-bar" style={[styles.bar, { backgroundColor: colors.cardAlt, borderTopColor: colors.border }]}>
       <View style={styles.summary}>
-        <Text style={styles.scoreLine} numberOfLines={1}>
+        <Text style={styles.scoreLine} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
           <Text style={[styles.score, { color: getScoreColor(score) }]}>{score}%</Text>
           <Text style={[styles.note, { color: colors.icon }]}>  {right}/{alignment.length} words</Text>
         </Text>
