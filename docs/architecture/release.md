@@ -92,4 +92,4 @@ network hash. Setting it in prod needs Caelan's yes; until then it uses a plain 
 - 2026-08-15 · `fingerprint` runtime version policy · Safest against a forgotten version bump, and the same hash drives the build-or-OTA routing.
 - 2026-08-15 · Base the workflow on the Expo deploy-to-production example, not a hand-rolled one · Less to get wrong.
 - 2026-08-15 · iOS only · Android isn't shipped.
-- 2026-12-10 · `db push --skip-vault` · Without it the CLI copied the public placeholder `cron_secret` from `supabase/config.toml` into prod's Vault, so prod accepted cron calls from any local database.
+- 2026-12-10 · `db push --skip-vault` · Otherwise the CLI copies the local `[db.vault]` values in `supabase/config.toml` into prod's Vault.

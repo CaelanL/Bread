@@ -88,21 +88,20 @@ own rows and the function writes with the service role.
 Migration 017 enables `pg_net` and schedules `send-notifications` (`* * * * *`) and
 `prune-notification-log` (`0 3 * * *`, deletes log rows older than 30 days).
 
-The first job sends `cron_secret` from Vault as a bearer. A `DO $$` guard fails 017 if
-the secret is missing, which beats a silent 401 every minute. Bootstrap it once first:
+The first job sends Vault's `cron_secret` as a bearer. 017 fails if it's missing, which
+beats a silent 401 every minute. Create it by hand, or change it:
 
 ```sql
-SELECT vault.create_secret('<random-256-bit-hex>', 'cron_secret');
+SELECT vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'cron_secret');
+SELECT vault.update_secret(id, encode(extensions.gen_random_bytes(32), 'hex'))
+FROM vault.secrets WHERE name = 'cron_secret';
 ```
 
-The function has `verify_jwt = false` in `supabase/config.toml`, so the bearer is its
-only gate. It reads the secret through the `public.get_cron_secret()` RPC from
-`018_notification_system_fixups.sql`, granted to `service_role` only, because PostgREST
-won't expose the Vault schema.
+The function reads it through `get_cron_secret()` (`018_notification_system_fixups.sql`),
+because PostgREST won't expose the Vault schema.
 
-`push.ts` sends one message per token and needs the `EXPO_ACCESS_TOKEN` function secret.
-`DeviceNotRegistered` becomes `token-error`, and `sendToAllTokens` deletes that row.
-Everything else becomes `send-error`. Receipts aren't polled. Conventions: `docs/architecture/edge-functions.md`.
+`push.ts` sends one message per token. `DeviceNotRegistered` becomes `token-error`, and
+`sendToAllTokens` deletes that row. Everything else becomes `send-error`. Receipts aren't polled. Conventions: `docs/architecture/edge-functions.md`.
 
 ## Client: `lib/notifications/`
 
@@ -180,9 +179,10 @@ waits for `replayColdStartTap`, which `app/_layout.tsx` calls once authenticated
 
 ## Local development
 
-Migration 017 schedules its call to the hosted URL. `supabase/seed.sql` unschedules that job,
-so a local database never calls prod and no push fires by itself. `supabase/config.toml` puts
-a local-only `cron_secret` in Vault so 017 can apply.
+Migration 017 schedules its call to the hosted URL and `supabase/seed.sql` unschedules it,
+so a new or reset local database calls prod in between: once if that crosses a minute, every
+minute if the seed never ran. The claim stops a double send.
+`supabase/config.toml` puts a local-only `cron_secret` in Vault so 017 can apply.
 
 ## Sharp edges
 
@@ -215,7 +215,7 @@ a local-only `cron_secret` in Vault so 017 can apply.
   Daily in the in-progress cadence modal marks the page dirty. Writes stay valid.
 - **pg_net housekeeping.** The per-minute `net.http_post` from migration 017 leaves rows in
   `net._http_response`, which autovacuum may miss on pg_net before 0.20.3
-  ([upstream fix](https://github.com/supabase/pg_net/pull/254)). The `vacuum-pg-net-responses` cron job vacuums it daily.
+  ([upstream fix](https://github.com/supabase/pg_net/pull/254)). `vacuum-pg-net-responses` vacuums it daily.
 
 ## Browser checks
 
