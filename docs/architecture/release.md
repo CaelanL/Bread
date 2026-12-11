@@ -74,6 +74,11 @@ Invite links depend on sendlabs.dev (repo `sendlabs-portfolio`, Vercel): it must
 invite message links there reaches anyone, OTA included. See
 [navigation-and-routing.md](navigation-and-routing.md#deep-links).
 
+Prod's `cron_secret` is in its Vault, set by hand (the SQL is in
+[notifications.md](../features/notifications.md#cron-and-auth)). The release never writes Vault:
+both `db push` calls in `migrate` pass `--skip-vault`. The `[db.vault]` value in
+`supabase/config.toml` is public and only for local databases.
+
 The `invite-handoff` function reads the `HANDOFF_SALT` secret (`supabase secrets set`) to key its
 network hash. Setting it in prod needs Caelan's yes; until then it uses a plain hash. See
 [edge-functions.md](edge-functions.md#secrets).
@@ -92,3 +97,4 @@ network hash. Setting it in prod needs Caelan's yes; until then it uses a plain 
 - 2026-08-15 · iOS only · Android isn't shipped.
 - 2026-11-22 · Skip `package.json` scripts in the fingerprint, keep `version` · A scripts-only merge (#76) forced a store build for nothing, and a forgotten version bump must still route to a store build.
 - 2026-11-22 · No `image` pin in `eas.json` · `auto` follows the SDK, and a pin would need changing at every SDK upgrade.
+- 2026-12-10 · `db push --skip-vault` · Otherwise the CLI copies the local `[db.vault]` values in `supabase/config.toml` into prod's Vault.
