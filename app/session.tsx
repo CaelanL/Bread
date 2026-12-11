@@ -5,7 +5,7 @@ import { VerseCard } from '@/components/study/VerseCard';
 import { ResultCard, getScoreColor } from '@/components/study/ResultCard';
 import { RecordingBar } from '@/components/study/RecordingBar';
 import { SessionFinish } from '@/components/study/SessionFinish';
-import { TYPING_BAR_HEIGHT, TypingBar } from '@/components/study/typing/TypingBar';
+import { TypedResultCard } from '@/components/study/typing/TypedResultCard';
 import { TypingCard } from '@/components/study/typing/TypingCard';
 import { TypingInput } from '@/components/study/typing/TypingInput';
 import { CHUNK_SIDEBAR_WIDTH, ChunkSidebar } from '@/components/study/ChunkSidebar';
@@ -84,7 +84,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 const MAX_RECORDING_MS = 300_000;
 
 // A wide window (the Recite and Result boards): the cards' band between the title and the controls
-// (typing has no controls on the page: its bar sits under the pages, so the band runs nearly to it),
+// (while a chunk is typed there are no controls, so the band runs nearly to the keyboard),
 // their widest, and the chunk pages' fade while the chunk sidebar slides (the `Collapse` windows, so the
 // pages change width unseen).
 const WIDE_CARDS = { top: 80, bottom: 130, typedBottom: 24, side: 32, max: 620 };
@@ -236,10 +236,10 @@ function StudySession() {
   const pagesFade = useAnimatedStyle(() => ({
     opacity: interpolate(chunksHidden ? collapse.value : 1 - collapse.value, PAGE_FADE, [1, 0, 0, 1], 'clamp'),
   }));
-  // Typing: the pages and the result bar sit above the keyboard.
+  // Typing: the pages sit above the keyboard.
   const keyboard = useReanimatedKeyboardAnimation();
   const keyboardPad = useAnimatedStyle(() => ({
-    paddingBottom: typing ? Math.max(-keyboard.height.value, insets.bottom) : 0,
+    paddingBottom: typing ? -keyboard.height.value : 0,
   }));
   const headerFade = useAnimatedStyle(() => ({
     opacity: hasSidebar ? listShift(collapse.value, reduced) : 1,
@@ -640,49 +640,47 @@ function StudySession() {
 
     const cardsSide = Math.max(WIDE_CARDS.side, (pageWidth - WIDE_CARDS.max) / 2);
 
-    // Typing: the card alone. Its result, Retry and Next sit in the bar above the keyboard.
-    if (typing) {
-      const live = typed.attempt?.index === index ? typed.attempt : undefined;
-      const finished = !live && !!display;
-      const outcomes = live?.outcomes
-        ?? (display ? display.alignment.map((word) => (word.status === 'correct' ? 'right' : 'wrong')) : []);
-      return (
-        <View style={[styles.chunkContainer, wide && styles.pageWide, { width: pageWidth }]}>
-          <View style={[
-            styles.cardsArea,
-            styles.cardsTop,
-            // Below its header, the typed card would run under the closed Duo's right-edge status bar; 0 on every iPhone.
-            { paddingRight: insets.right },
-            wide && [styles.cardsWide, { top: insets.top + WIDE_CARDS.top, bottom: WIDE_CARDS.typedBottom, left: cardsSide, right: cardsSide }],
-          ]}>
-            <TypingCard
-              chunk={item}
-              plan={typed.plans[index]}
-              outcomes={outcomes}
-              finished={finished}
-              difficulty={difficulty ?? 'easy'}
-              hideMode={hideMode}
-              maskSeed={session.sessionSeed + item.verseNum}
-              verseLabel={verseLabel}
-              visibilityIcon={wordsCurrentlyShown ? 'eye' : 'eye.slash'}
-              onToggleVisibility={finished ? undefined : () => handleToggleVisibility(index)}
-              large={wide}
-            />
-          </View>
-        </View>
-      );
-    }
+    // Typing: the typed card, and its result under it once the chunk is finished.
+    const live = typing && typed.attempt?.index === index ? typed.attempt : undefined;
+    const finished = typing && !live && !!display;
 
     return (
       <View style={[styles.chunkContainer, wide && styles.pageWide, { width: pageWidth }]}>
         <View style={[
           styles.cardsArea,
-          wide && [styles.cardsWide, { top: insets.top + WIDE_CARDS.top, left: cardsSide, right: cardsSide }],
+          // Below its header, the typed card would run under the closed Duo's right-edge status bar; 0 on every iPhone.
+          typing && [styles.cardsTop, { paddingRight: insets.right }],
+          wide && [
+            styles.cardsWide,
+            { top: insets.top + WIDE_CARDS.top, left: cardsSide, right: cardsSide },
+            typing && !finished && { bottom: WIDE_CARDS.typedBottom },
+          ],
         ]}>
+          {typing && (
+            <>
+              <TypingCard
+                chunk={item}
+                plan={typed.plans[index]}
+                outcomes={live?.outcomes
+                  ?? (display ? display.alignment.map((word) => (word.status === 'correct' ? 'right' : 'wrong')) : [])}
+                finished={finished}
+                difficulty={difficulty ?? 'easy'}
+                hideMode={hideMode}
+                maskSeed={session.sessionSeed + item.verseNum}
+                verseLabel={verseLabel}
+                visibilityIcon={wordsCurrentlyShown ? 'eye' : 'eye.slash'}
+                onToggleVisibility={finished ? undefined : () => handleToggleVisibility(index)}
+                large={wide}
+              />
+              {finished && display && (
+                <TypedResultCard score={display.score} alignment={display.alignment} isRetry={isRetryResult} />
+              )}
+            </>
+          )}
           {/* Score badge on top of verse card when completed. For a
               peeked chunk, show the real recited score (the scored 0
               lives only in the session total, explained on the card). */}
-          {originalDisplay && (() => {
+          {!typing && originalDisplay && (() => {
             const badgeScore = originalDisplay.score;
             return (
               <View style={[styles.scoreBadgeRow]}>
@@ -699,7 +697,7 @@ function StudySession() {
             );
           })()}
 
-          <VerseCard
+          {!typing && <VerseCard
             chunk={displayChunk}
             difficulty={difficulty ?? 'easy'}
             verseLabel={verseLabel}
@@ -712,9 +710,9 @@ function StudySession() {
             }
             large={wide}
             heightShare={wide && !display ? 0.6 : undefined}
-          />
+          />}
 
-          {display && (
+          {!typing && display && (
             <ResultCard
               score={display.score}
               alignment={display.alignment}
@@ -739,7 +737,8 @@ function StudySession() {
           )}
         </View>
 
-        <View style={[styles.controlsContainer, wide && styles.controlsWide]}>
+        {/* Typing: no controls while a chunk is typed, so the keyboard sits right under the card. */}
+        <View style={[styles.controlsContainer, wide && styles.controlsWide, typing && !canContinue && styles.controlsGone]}>
           {/* Kept mounted (hidden) through a Retry take: unmounting the pressed Retry mid-touch loses the next tap (RN 0.88). */}
           {(canContinue || isRetrying) && (
             <View
@@ -761,8 +760,8 @@ function StudySession() {
               {(canRetry || isRetrying) && (
                 <Pressable
                   style={[styles.retryButton, { backgroundColor: colors.cardAlt }]}
-                  onPressIn={() => handleMicPress(index, true, 'pressIn')}
-                  onPress={() => handleMicPress(index, true, 'press')}
+                  onPressIn={typing ? undefined : () => handleMicPress(index, true, 'pressIn')}
+                  onPress={typing ? typed.retry : () => handleMicPress(index, true, 'press')}
                   accessibilityLabel="Retry"
                   testID="retry-button"
                 >
@@ -886,34 +885,12 @@ function StudySession() {
             })}
           />
         </Animated.View>
-        {typing && currentIndex < session.chunks.length && (() => {
-          const review = session.getChunkReview(currentIndex, reviewState);
-          return (
-            <>
-              <View style={[styles.typingBarSlot, { paddingRight: insets.right }]}>
-                {review.canContinue && review.display && (
-                  <TypingBar
-                    result={review.display}
-                    isRetryResult={review.isRetryResult}
-                    canRetry={review.canRetry}
-                    allDone={session.allChunksCompleted}
-                    onRetry={typed.retry}
-                    onNext={session.goToNext}
-                    onExit={session.done}
-                  />
-                )}
-              </View>
-            </>
-          );
-        })()}
         </Animated.View>
         {typing && (
+          // Down while a chunk's result shows; back on Next (an unfinished chunk) or Retry (an attempt).
           <TypingInput
-            focused={currentIndex < session.chunks.length && (!!typed.attempt || !session.allChunksCompleted)}
+            focused={currentIndex < session.chunks.length && (!!typed.attempt || !session.completedChunks.has(currentIndex))}
             onLetter={typed.press}
-            onReturn={() => {
-              if (session.getChunkReview(currentIndex, reviewState).canContinue) session.goToNext();
-            }}
           />
         )}
 
@@ -990,7 +967,6 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   cardsTop: { justifyContent: 'flex-start' },
-  typingBarSlot: { height: TYPING_BAR_HEIGHT },
   controlsContainer: {
     paddingHorizontal: 20,
     paddingBottom: 40,
@@ -998,6 +974,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     minHeight: 132,
   },
+  controlsGone: { display: 'none' },
   controlsRow: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -40,16 +40,17 @@ tags: [fresh-seed]
 - repeat:
     while:
       notVisible:
-        id: "typing-bar"
+        id: "typing-result-card"
     times: 200
     commands:
       - inputText: "a"
 - assertNotVisible:
     id: "retry-button"
 - assertNotVisible: "Revealed.*"
-- takeScreenshot: typing-finish-3-peeked-result-bar
-- tapOn:
-    id: "typing-next"
+- assertVisible:
+    id: "exit-session-button"
+- takeScreenshot: typing-finish-3-peeked-result-card
+- tapOn: "See Results"
 - extendedWaitUntil:
     visible: "Typed practice"
     timeout: 10000

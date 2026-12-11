@@ -107,9 +107,9 @@ and recording are the phone's.
   `setupFadeOut`, `paneFadeIn`): the pages fade out by 120 ms and back from 200 ms and change width at
   190 ms, unseen.
 - The finish (`SessionFinish` `wide`): 108 pt score, Done and Review chunks low right, 260 wide.
-- Typed sessions ([typing.md](../features/typing.md#on-the-open-duo)): the card in the same band, which runs down
-  to the result bar (`WIDE_CARDS.typedBottom`); the bar spans the pages above the docked keyboard; the subtitle
-  adds "· Typing"; rows lock from a chunk's first letter to its last, as during a take.
+- Typed sessions ([typing.md](../features/typing.md#on-the-open-duo)): the card in the same band, which runs nearly
+  to the docked keyboard while a chunk is typed (`WIDE_CARDS.typedBottom`); with the result card the keyboard is
+  down and the band and buttons are voice's; the subtitle adds "· Typing"; rows lock from a chunk's first letter to its last, as during a take.
 - A new page width (fold, rotation, sidebar) remounts the paging list on the current chunk
   (`key`, `initialScrollIndex`), and the list is always exactly one page wide.
 - The session has its own `SafeAreaProvider`: as a full-screen modal it takes the app's root out of
@@ -149,7 +149,7 @@ and recording are the phone's.
 - Typed on wide, opened Duo on its side and upright, as reader-a with Psalm 23:1-3 saved on typing, each also
   `--dark`: setup `/(tabs)/(library)/setup/seed-psalm-23-1-3` (the switch, "Start typing", the practice line, Your
   Progress dimmed), and `/dev-session?s=seed-psalm-23-1-3,medium,1,<demo>,typing` with `mid` (keyboard up),
-  `typed1` (result bar) and `typed3+finish`. Wide taps: `flow typing-session --device ipad`.
+  `typed1` (result card) and `typed3+finish`. Wide taps: `flow typing-session --device ipad`.
 
 ## Decisions
 
