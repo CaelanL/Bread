@@ -14,7 +14,7 @@
     "clean-kjv": "node ./scripts/clean-kjv.js",
     "postinstall": "patch-package",
     "check:fast": "npm run typecheck && npm run lint && npm test && node scripts/check-migrations.mjs && node scripts/check-repo.mjs",
-    "check": "npm run check:fast && npm run db:reset && npm run test:db && npm run db:types -- --check",
+    "check": "npm run check:fast && npm run db:reset && npm run test:db && CLAIM_TEST_NEEDS_DB=1 tsx --test tests/notification-claim.test.mjs && npm run db:types -- --check",
     "db:start": "node scripts/db.mjs start",
     "db:stop": "node scripts/db.mjs stop",
     "db:reset": "node scripts/db.mjs reset",

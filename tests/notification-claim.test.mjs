@@ -4,15 +4,17 @@ import test from 'node:test';
 import { createClient } from '@supabase/supabase-js';
 import { claimDay } from '../supabase/functions/send-notifications/sources/_shared.ts';
 
-// The sender's own claim against this folder's local database. CI runs `npm test` before the
-// database starts, so with no local database this skips; `npm run check` locally runs it.
+// The sender's own claim against this folder's local database. `npm test` skips it with no local
+// database; `npm run check` runs it again after `db:reset` with CLAIM_TEST_NEEDS_DB set, where a
+// missing database fails instead of skipping, so CI always runs it.
 const status = spawnSync('node_modules/.bin/supabase', ['status', '--env', '--output-format', 'text'], { encoding: 'utf8' });
 const values = Object.fromEntries([...status.stdout.matchAll(/^([A-Z_]+)='?(.*?)'?$/gm)].map((m) => [m[1], m[2]]));
 const url = values.API_URL;
-const skip = status.status === 0 && url ? false : 'no local database is running';
+const skip = (status.status === 0 && url) || process.env.CLAIM_TEST_NEEDS_DB ? false : 'no local database is running';
 const admin = () => createClient(url, values.SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 
 test('callers racing for one reminder: exactly one claims the day', { skip }, async () => {
+  assert.ok(url, `no local database is running: ${status.stderr}`);
   assert.equal(new URL(url).hostname, '127.0.0.1', 'Use the local database.');
   const db = admin();
   const { data: created, error } = await db.auth.admin.createUser({ email: `claim-${Date.now()}@example.test`, email_confirm: true });
