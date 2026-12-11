@@ -14,7 +14,9 @@ tags: [fresh-seed]
     id: "mode-typing"
 - assertVisible: "Start typing.*"
 - assertVisible: "Practice only.*"
-- tapOn: "Medium.*"
+# By id: on a wide window Your Progress, which also says "Medium", sits above Difficulty.
+- tapOn:
+    id: "difficulty-medium"
 - takeScreenshot: typing-session-1-setup
 - tapOn: "Start typing.*"
 - extendedWaitUntil:
