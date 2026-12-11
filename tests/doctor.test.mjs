@@ -53,7 +53,7 @@ test('LC_ names that aren\'t locales are left alone', { skip: !onMac }, () => {
 })
 
 test('a locale this Mac lacks is reported and fixed', { skip: !onMac }, () => {
-  const r = doctor({ LANG: 'en_US.UTF-8', LC_COLLATE: 'C.UTF-8' })
-  assert.match(r.out, /this Mac has no LC_COLLATE=C\.UTF-8/)
+  const r = doctor({ LANG: 'en_US.UTF-8', LC_COLLATE: 'xx_XX.UTF-8' })
+  assert.match(r.out, /this Mac has no LC_COLLATE=xx_XX\.UTF-8/)
   assert.match(r.out, /fixed {6}Locale is one this machine has/)
 })
