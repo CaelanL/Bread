@@ -6,7 +6,7 @@ Bread (codebase and folder name `biblemem`, GitHub `CaelanL/Bread`) is a Bible m
 - `app/` — screens and routes. `components/` — UI, grouped by area, `ui/` holds shared primitives. `hooks/` — `use-study-session.ts` and others. `constants/theme.ts` — tokens.
 - `lib/` — `store/` (Zustand, mastery), `api/` (Bible, recording, stats), `storage/`, `auth/`, `notifications/`, `transcription/`, `bible/`, `collections/` (curated catalog, import, icons, savers), `feedback/` (reports and their payload), `votm/` (monthly schedule), `intro/` (dormant video player), plus `align.ts` and `study-chunks.ts`. Co-locate new code with its feature. A new file here must start with `// lib-ok: <reason>`.
 - `supabase/` — `migrations/`, `functions/` (`bible`, `process-recording`, `transcription-token`, `send-notifications`, `invite-handoff`, `delete-feedback-photos`), `tests/` (pgTAP), `seed.sql`, `database.types.ts` (generated). `scripts/` — kit tools. `.eas/workflows/` — deploy.
-- Old code comments and migrations cite `CLAUDE.md` invariants, which are the numbered list below, and `docs/features/<change>.md` files that no longer exist. Look in the area doc or git history instead.
+- Old comments and migrations cite `CLAUDE.md` invariants (the numbered list below) and `docs/features/<change>.md` files that no longer exist: look in the area doc or git history.
 
 **Docs: read the matching one before touching that area.**
 
@@ -37,15 +37,15 @@ Bread (codebase and folder name `biblemem`, GitHub `CaelanL/Bread`) is a Bible m
 | Release, EAS, OTA | `docs/architecture/release.md` |
 
 ## Run and check
-- `npm start` — the app against the local DB; it refuses to start on a non-local database, and starts the local DB if it isn't answering. `npm run ios`, `npm run android`, `npm run web`.
+- `npm start` — the app against the local DB: it refuses a non-local database, and starts the local DB if it isn't answering. `npm run ios`, `npm run android`, `npm run web`.
 - `npm run db:start`, `db:stop`, `db:reset`, `db:status`, `db:env`, `db:types`, `db:destroy` — the local Supabase for this folder. `npm run test:db` — database tests alone.
 - `node scripts/db.mjs phone` — lets a development build on a real iPhone on the same Wi-Fi use the local database (the native runtime only listens on 127.0.0.1). Leave it running, then `npm start` in another terminal. Ctrl-C puts `.env.local` back.
 - `npm run check` before calling anything done; `npm run check:fast` while iterating. `npm test` — unit tests alone.
-- If the DB won't start, or anything else in the local setup breaks, run `npm run doctor`. Never start Docker or another runtime by hand.
-- `npm run sim -- shot <route> [--as <seed user>]` — screenshots of the local app in the simulator, to `.expo/sim-shots/`. Each area doc's "Browser checks" list runs this way, since Bread has no browser flows.
-- `npm run sim -- flow <name> [<name>...]` — runs Maestro flows from `.maestro/` (taps, typing, iOS permission prompts) against the local DB. Name every flow you need in one command: they share one startup, so each extra flow costs only its own run. A flow with `tags: [fresh-seed]` in its header gets `npm run db:reset` right before it, so don't reset by hand before flows; tag a flow that needs seed data other flows change. Ends with pass or fail and the time for each flow, and screenshots under `.expo/sim-shots/flows/<flow>/`. Needs Maestro (`curl -fsSL "https://get.maestro.mobile.dev" | bash`). Run only the flows that cover your change; `flow all --first-review` (about 45 minutes) is the reviewer's, once per feature, and refuses without the flag.
-- `npx tsx scripts/grading-audit/run.ts` — replays correct recitations of every bundled KJV verse (and any local licensed sample) through the grader, one pass per way an engine can write a correct recitation. Options and the voice and fetch tools are in `scripts/grading-audit/run.ts`. Regression cases: `lib/__tests__/grading-audit.test.ts`.
-- Local seed users are described at the top of `supabase/seed.sql`. They exist only on local databases. Before giving Caelan a login, sign in with it.
+- If the DB won't start or anything else in the local setup breaks, run `npm run doctor`. Never start Docker or another runtime by hand.
+- `npm run sim -- shot <route> [--as <seed user>]` — screenshots of the local app in the simulator, to `.expo/sim-shots/`. Each area doc's "Browser checks" list runs this way (Bread has no browser flows).
+- `npm run sim -- flow <name> [<name>...]` — runs Maestro flows from `.maestro/` (taps, typing, iOS permission prompts) against the local DB. Name every flow you need in one command: they share one startup. A flow with `tags: [fresh-seed]` in its header gets `npm run db:reset` right before it, so don't reset by hand before flows; tag a flow that needs seed data other flows change. Prints pass or fail and the time per flow; screenshots go to `.expo/sim-shots/flows/<flow>/`. Needs Maestro (`curl -fsSL "https://get.maestro.mobile.dev" | bash`). Run only the flows that cover your change; `flow all --first-review` (about 45 minutes) is the reviewer's, once per feature, and refuses without the flag.
+- `npx tsx scripts/grading-audit/run.ts` — replays correct recitations of every bundled KJV verse (and any local licensed sample) through the grader, one pass per way an engine can write a correct recitation. Options and the voice and fetch tools are in that file. Regression cases: `lib/__tests__/grading-audit.test.ts`.
+- Local seed users, on local databases only, are described at the top of `supabase/seed.sql`. Before giving Caelan a login, sign in with it.
 - Supabase CLI: run `direnv exec . supabase <cmd>` from agent shells, so it gets `SUPABASE_ACCESS_TOKEN` from `.envrc`. Never run `supabase login`. Never print or commit `.envrc`.
 
 ## Rules
