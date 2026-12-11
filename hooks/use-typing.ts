@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import type { Chunk } from '@/lib/study-chunks';
+import { calculateChunkScore, type Chunk } from '@/lib/study-chunks';
 import type { RecordingState } from '@/lib/transcription/recording-controls';
 import type { RecordingScore } from '@/lib/transcription/score-recording';
 import { NEW_CLOCK, pause, tick, type ChunkClock } from '@/lib/typing/clock';
-import { calculateChunkScore } from '@/lib/study-chunks';
 import { judge, planTyping, typedAlignment, type Outcome } from '@/lib/typing/judge';
 
 export interface TypingAttempt {
