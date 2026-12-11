@@ -1,7 +1,7 @@
 /**
  * Helpers shared across notification sources.
  *
- * Time-match logic, log writes, token loads, last-fired stamping,
+ * Time-match logic, log writes, token loads, the per-day claim,
  * and the JS local-time-in-tz that mirrors the SQL helper.
  */
 
@@ -16,7 +16,8 @@ type PushMessageBody = Omit<PushMessage, "to">;
 
 export interface MatchedUser {
   user_id: string;
-  timezone: string;
+  /** The local date the match computed, which the claim stamps. */
+  local_date: string;
 }
 
 export interface DeviceTokenRow {
@@ -76,8 +77,7 @@ export async function loadTokens(
     .eq("user_id", userId);
   if (error) {
     // Throw so the per-user try/catch in the source dispatcher
-    // increments errors and skips stamping. A transient DB blip
-    // shouldn't cost the user that day's digest.
+    // increments errors.
     throw new Error(`loadTokens failed: ${error.message}`);
   }
   return (data ?? []) as DeviceTokenRow[];
@@ -93,36 +93,34 @@ export async function logRow(
   }
 }
 
+export type LastFiredColumn =
+  | "reviews_last_fired_local_date"
+  | "in_progress_last_fired_local_date";
+
 /**
- * Stamp the per-source last-fired column to today's local date for
- * the user. Idempotency hinge: the next pass's match SQL excludes
- * any row whose last-fired matches today.
+ * Claim the user's reminder for this source and local date. One
+ * conditional UPDATE: it stamps the date only where the stored one is
+ * null or earlier, and returns the row it changed. Of two callers in
+ * the same minute, the second waits on the first's row lock, then
+ * Postgres re-checks the WHERE against the new date and updates
+ * nothing. Returns true only for the caller that won.
  */
-export async function stampFired(
+export async function claimDay(
   admin: SupabaseClient,
   userId: string,
-  timezone: string,
-  column: "reviews_last_fired_local_date" | "in_progress_last_fired_local_date",
-): Promise<void> {
-  const local = localTimeInTz(new Date(), timezone);
-  if (!local) {
-    // The match path also calls localTimeInTz for this user — if it
-    // succeeded there but fails here, the TZ became invalid mid-pass
-    // (tzdata reload, race). Skip the stamp; the user may retry next
-    // minute and we'll see the error in logs.
-    console.error(
-      `[notifications] stamp skipped: invalid timezone ${timezone} for user ${userId}`,
-    );
-    return;
-  }
-  const localDate = formatLocalDate(local);
-  const { error } = await admin
+  column: LastFiredColumn,
+  localDate: string,
+): Promise<boolean> {
+  const { data, error } = await admin
     .from("notification_preferences")
     .update({ [column]: localDate })
-    .eq("user_id", userId);
+    .eq("user_id", userId)
+    .or(`${column}.is.null,${column}.lt.${localDate}`)
+    .select("user_id");
   if (error) {
-    console.error("[notifications] failed to stamp last-fired", error);
+    throw new Error(`claimDay failed: ${error.message}`);
   }
+  return data.length > 0;
 }
 
 /**

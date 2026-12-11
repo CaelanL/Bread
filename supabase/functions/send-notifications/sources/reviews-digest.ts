@@ -19,13 +19,13 @@
 
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import {
+  claimDay,
   formatLocalDate,
   loadTokens,
   localTimeInTz,
   logRow,
   type MatchedUser,
   sendToAllTokens,
-  stampFired,
 } from "./_shared.ts";
 
 interface DueVerse {
@@ -89,7 +89,7 @@ export async function dispatchReviewsDigest(
     ) {
       continue;
     }
-    matched.push({ user_id: p.user_id as string, timezone: p.timezone as string });
+    matched.push({ user_id: p.user_id as string, local_date: localDate });
   }
 
   let sent = 0;
@@ -114,6 +114,13 @@ async function dispatchOne(
   admin: SupabaseClient,
   user: MatchedUser,
 ): Promise<"sent" | "skipped" | "error"> {
+  // Claim the day before anything else: a caller that loses sends and
+  // logs nothing. A claimed day is never un-claimed, so if every push
+  // fails the user gets no reminder that day.
+  if (!(await claimDay(admin, user.user_id, "reviews_last_fired_local_date", user.local_date))) {
+    return "skipped";
+  }
+
   const due = await loadDueVerses(admin, user.user_id);
 
   if (due.length === 0) {
@@ -122,7 +129,6 @@ async function dispatchOne(
       source: "reviews",
       status: "skipped-empty",
     });
-    await stampFired(admin, user.user_id, user.timezone, "reviews_last_fired_local_date");
     return "skipped";
   }
 
@@ -140,7 +146,6 @@ async function dispatchOne(
       status: "skipped-empty",
       body,
     });
-    await stampFired(admin, user.user_id, user.timezone, "reviews_last_fired_local_date");
     return "skipped";
   }
 
@@ -156,12 +161,6 @@ async function dispatchOne(
     tokens,
   );
 
-  // Only stamp last-fired if at least one push went through. Total
-  // failure (every token errored) leaves the user eligible to retry
-  // on the next pass — useful while iterating in early production.
-  if (anySent) {
-    await stampFired(admin, user.user_id, user.timezone, "reviews_last_fired_local_date");
-  }
   return anySent ? "sent" : "error";
 }
 

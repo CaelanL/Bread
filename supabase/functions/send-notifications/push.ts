@@ -54,7 +54,7 @@ type Ticket = TicketOk | TicketErr;
  *  - DeviceNotRegistered → token-error (caller deletes token)
  *  - InvalidCredentials, MismatchSenderId, MessageTooBig, etc.
  *    → send-error (log + continue)
- *  - Network / 5xx → send-error (one bad pass; cron retries next minute)
+ *  - Network / 5xx → send-error (logged; not retried that day)
  */
 export async function sendPush(msg: PushMessage): Promise<PushOutcome> {
   const accessToken = Deno.env.get("EXPO_ACCESS_TOKEN");
