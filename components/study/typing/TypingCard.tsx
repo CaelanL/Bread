@@ -3,7 +3,7 @@ import { Colors, Radius, withAlpha } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { maskDisplayWords, type Chunk, type Difficulty, type HideMode } from '@/lib/study-chunks';
 import { displayPieces, type Outcome, type TypingPlan } from '@/lib/typing/judge';
-import { useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 
 /**
@@ -59,15 +59,16 @@ export function TypingCard({
         onContentSizeChange={() => { if (empty) scrollRef.current?.scrollToEnd({ animated: true }); }}
         keyboardShouldPersistTaps="always"
       >
-        <View testID="typing-card-text" style={[styles.words, { columnGap: (large ? 7 : 5) * fontScale }]}>
+        <View testID="typing-card-text" style={styles.words}>
           {words.map((word, d) => {
             const pieces = displayPieces(plan, outcomes, finished, d, word.text);
-            if (empty && !pieces[0].revealed) return null;
             const filled = pieces.every((p) => p.revealed) && chunk.displayWords[d].isBlank;
+            // Each piece wraps on its own, so on Hard a shown "Christ—" stays put and "by" can start the next line.
             return (
-              <View key={d} testID={filled ? 'typing-word-filled' : undefined} style={styles.token} onLayout={(e) => { wordY.current[d] = e.nativeEvent.layout.y; }}>
+              <Fragment key={d}>
                 {pieces.map((piece, k) => {
                   if (empty && !piece.revealed) return null;
+                  const last = k === pieces.length - 1;
                   const blank = !piece.revealed && word.isBlank && !shown;
                   const color = piece.revealed
                     ? piece.wrong ? colors.error : colors.text
@@ -77,7 +78,12 @@ export function TypingCard({
                     : blank || (piece.revealed && chunk.displayWords[d].isBlank && difficulty === 'medium') ? withAlpha(colors.text, piece.revealed ? 0.15 : 0.4)
                     : undefined;
                   return (
-                    <View key={k}>
+                    <View
+                      key={k}
+                      testID={last && filled ? 'typing-word-filled' : undefined}
+                      style={last && { marginRight: (large ? 7 : 5) * fontScale }}
+                      onLayout={k === 0 ? (e) => { wordY.current[d] = e.nativeEvent.layout.y; } : undefined}
+                    >
                       <Text style={[styles.word, large && styles.wordLarge, word.isBlank && difficulty === 'medium' && styles.blankWord, { color }]}>
                         {piece.text}
                       </Text>
@@ -85,7 +91,7 @@ export function TypingCard({
                     </View>
                   );
                 })}
-              </View>
+              </Fragment>
             );
           })}
           {empty && <View testID="typing-caret" style={[styles.caret, large && styles.caretLarge, { backgroundColor: colors.tint }]} />}
@@ -112,7 +118,6 @@ const styles = StyleSheet.create({
   badgeText: { fontSize: 14, fontWeight: '600' },
   scroll: { flexGrow: 0, flexShrink: 1 },
   words: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', paddingBottom: 4 },
-  token: { flexDirection: 'row' },
   word: { fontSize: 19, lineHeight: LINE },
   wordLarge: { fontSize: 25, lineHeight: 40 },
   blankWord: { fontWeight: '600' },
