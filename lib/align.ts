@@ -126,7 +126,7 @@ const APOSTROPHE_OR_HYPHEN = new RegExp(`[${APOSTROPHES}${HYPHENS}]`, 'g');
  * splits them ("shepherd;I", "said,“Let", "him…and", "and/or"), unless it is only apostrophes or
  * hyphens, which `normalize` owns. Digits are left alone, so "3-1/4", "2,172" and "1:1" stay whole.
  */
-function tokenize(text: string): Token[] {
+export function tokenize(text: string): Token[] {
   return normalizeThousandsSpacing(text.replace(/[\u00AD\u200C\u200D\u2060\uFEFF]/g, ''))
     .replace(/([—–…])/g, '$1 ') // em/en dash or ellipsis joins two words ("world—and") — split them
     .replace(WORD_JOINER, '$1 ')
