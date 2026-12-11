@@ -90,7 +90,7 @@ Bread (codebase and folder name `biblemem`, GitHub `CaelanL/Bread`) is a Bible m
 - A new function is revoked from clients unless they need it, and `supabase/tests/catalog.test.sql` agrees.
 - An edge function change still answers old clients.
 - A store write goes to Supabase and has a rollback or a visible error, and the screens that read that state show it after a save.
-- A store action checks it is still the same account (`sameAccount`/`setFor`) before writing a server answer. See `clear()` in `docs/architecture/sync-and-storage.md`.
+- A store action checks it is still the same account (`sameAccount`/`setFor`) after each await, before it writes. See `clear()` in `docs/architecture/sync-and-storage.md`.
 - Nothing logs or stores verse text outside the allowed caches.
 - A new Bible read, score or engraved rule uses the one existing path, not a parallel one.
 - A file added to `lib/` earns its `// lib-ok:` line.
