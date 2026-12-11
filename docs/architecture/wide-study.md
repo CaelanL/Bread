@@ -119,7 +119,7 @@ and recording are the phone's.
   `done<n>` recites n chunks through the real `processRecording` (finishing saves to the local database),
   `finish` shows the results page, `closed` hides the sidebar. A fifth field `typing` opens a typed session:
   `typed<n>` types n chunks through the real typed path (one wrong letter in each after the first), `mid` three
-  letters into the next chunk (`mid<n>` n letters, `mid<n>x` the last one wrong; `peek` reveals the last typed chunk first).
+  letters into the next chunk (`mid<n>` n letters, `mid<n>x` the last one wrong).
 
 ## Browser checks
 

@@ -6,9 +6,8 @@ import { isPerfect, type AlignmentWord } from '@/lib/study-chunks';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 /** A typed chunk's result, in a bar above the keyboard: score, Retry and Next (sketch B). */
-export function TypingBar({ result, isPeeked, isRetryResult, canRetry, allDone, onRetry, onNext, onExit }: {
+export function TypingBar({ result, isRetryResult, canRetry, allDone, onRetry, onNext, onExit }: {
   result: { score: number; alignment: AlignmentWord[] };
-  isPeeked: boolean;
   isRetryResult: boolean;
   canRetry: boolean;
   allDone: boolean;
@@ -21,9 +20,7 @@ export function TypingBar({ result, isPeeked, isRetryResult, canRetry, allDone, 
   const label = isPerfect(alignment) ? 'Perfect!' : score >= 90 ? 'Great!' : score >= 65 ? 'Good effort!' : 'Keep Practicing';
   const right = alignment.filter((word) => word.status === 'correct').length;
   // Two short lines, so the bar fits beside Exit, Retry and Results on a 393 pt iPhone.
-  // Voice's peek wording; beside Exit, Retry and Results it has about 137 pt, so the short form there.
-  const peeked = allDone ? 'Revealed · won\'t count' : 'Revealed — this chunk won\'t count';
-  const status = isPeeked ? peeked : isRetryResult ? 'Retry' : label;
+  const status = isRetryResult ? 'Retry' : label;
 
   return (
     <View testID="typing-bar" style={[styles.bar, { backgroundColor: colors.cardAlt, borderTopColor: colors.border }]}>

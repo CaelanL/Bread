@@ -181,7 +181,6 @@ function StudySession() {
     chunks: session.chunks,
     currentIndex,
     completedChunks: session.completedChunks,
-    getPeekedChunks: session.getPeekedChunks,
     submitTyped: session.submitTyped,
   });
   const cancelTyped = typed.cancel;
@@ -503,7 +502,7 @@ function StudySession() {
 
   // Reveal/hide button. Easy cycles show → some → all → show (cosmetic).
   // Medium/Hard toggles reveal (show) ↔ original mask; the first reveal
-  // taints the chunk (peekChunk) so it scores 0.
+  // taints a voice chunk (peekChunk) so it scores 0.
   const isEasy = (difficulty ?? 'easy') === 'easy';
 
   const handleToggleVisibility = useCallback((index: number) => {
@@ -524,11 +523,11 @@ function StudySession() {
       }
       return next;
     });
-    // Medium/Hard: revealing taints the chunk (one-way, sticky).
-    if (!isEasy) {
+    // Medium/Hard voice: revealing taints the chunk (one-way, sticky). Typing: a reveal changes only the view (R8-1).
+    if (!isEasy && !typing) {
       session.peekChunk(index);
     }
-  }, [isEasy, recorder, session]);
+  }, [isEasy, recorder, session, typing]);
 
   const onViewableItemsChanged = useCallback(
     ({ viewableItems }: { viewableItems: ListViewToken[] }) => {
@@ -895,7 +894,6 @@ function StudySession() {
                 {review.canContinue && review.display && (
                   <TypingBar
                     result={review.display}
-                    isPeeked={review.isPeeked}
                     isRetryResult={review.isRetryResult}
                     canRetry={review.canRetry}
                     allDone={session.allChunksCompleted}

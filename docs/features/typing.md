@@ -2,7 +2,7 @@
 
 Typed practice: the reader types the first letter of each word, and each letter is judged as it's
 typed. It runs on Easy, Medium and Hard like voice, counts for the streak and time studied, and never
-for mastery. The session screen, chunks, peek, Retry and the results page are voice's
+for mastery. The session screen, chunks, Retry and the results page are voice's
 ([study-session.md](study-session.md)); this doc covers what differs.
 
 ## Where things live
@@ -86,11 +86,11 @@ or not reached is `missing`, nothing is `added`. It goes through the existing `c
 - Words joined by a dash show and color on their own (`displayPieces`): "world—and" shows "world—"
   once its w is typed, and a wrong a turns only "and" red. Each piece is drawn at its own width from the
   start and wraps on its own, so on Hard "by" can start the next line while "Christ—" stays put.
-- **Peek** works as voice: on Medium and Hard a reveal taints the chunk, which then scores every word
-  missing; Easy's eye cycles show, some, all with no taint.
+- **Peek** reveals and re-hides words as in voice (Medium and Hard show ↔ mask; Easy cycles show, some,
+  all), but changes nothing else: the bar and the final score use what was typed, with no taint and no
+  note. `handleToggleVisibility` in `app/session.tsx` calls `peekChunk` for voice only.
 - **After a chunk,** `TypingBar` sits above the keyboard, which stays up: score and "8/9 words" over
-  the label ("Revealed — this chunk won't count", as on voice's card, shortened to "Revealed · won't count"
-  beside Exit on the last chunk; or "Retry"), Retry (not on a single chunk; display-only) and Next. Return acts as Next. Swiping is locked
+  the label ("Retry" on a retry), Retry (not on a single chunk; display-only) and Next. Return acts as Next. Swiping is locked
   from a chunk's first letter until its last; a Retry not yet begun is dropped on a swipe.
 - When every chunk is done the keyboard goes down. The results page (`SessionFinish` with `typed`)
   shows the score and "Typed practice", with no pass line, 90 mark, title or haptic.
@@ -138,19 +138,18 @@ unfold keep the typed words, the clock and the keyboard: one tree, and the input
 ## Browser checks
 
 - `npm run sim -- flow typing-session`: Psalm 23:1-3 on Medium, 1-verse chunks: the switch, "Start
-  typing" and the practice line, blanks filling (`typing-word-filled`), a tap on the verse keeping the keyboard, the result bar, Next, a peeked second chunk's "Revealed — this chunk won't count", X after two chunks. Then one typed
+  typing" and the practice line, blanks filling (`typing-word-filled`), a tap on the verse keeping the keyboard, the result bar, Next, a peeked second chunk's bar with no "Revealed" note, X after two chunks. Then one typed
   row with typing time inside the ceiling and no recording time, progress and `last_practiced_at`
   unchanged, `last_mode = 'typing'` (`.maestro/scripts/typing-session.js`), and setup still reads "Start
   typing".
 - `npm run sim -- flow typing-long`: Romans 8:31-39 as one chunk, taller than the card, typed one letter
   at a time on Hard and Easy: the caret and the next word stay above the keyboard.
 - `npm run sim -- flow typing-finish`: Easy, three letters, X (nothing saved); then Hard, All: the caret,
-  a peek and its short label (check the shot for a cut), no Retry, the results page with "Typed practice" and no "passed" or "90% to pass", and one typed row.
+  a peek with no "Revealed" note, no Retry, the results page with "Typed practice", the typed score
+  (13%, not a peek's 0) and no "passed" or "90% to pass", and one typed row.
 - `npm run sim -- shot "/dev-session?s=seed-psalm-23-1-3,medium,1,,typing" --as reader-a`: Medium blanks
   with the keyboard up. The dev sign-in hop keeps only the first query param, so typed sessions open
   through `/dev-session`.
-- `shot "/dev-session?s=seed-psalm-23-1-3,medium,1,typed3+peek,typing" --as reader-a`: a peeked last
-  chunk's bar beside Exit, Retry and Results reads "Revealed · won't count" with no "…".
 - Words joined by a dash: add Ephesians 2:5 (ESV) to reader-a, then shoot
   `/dev-session?s=<its client id>,hard,1,mid15x,typing`: "Christ—" in black, "by" alone in red; `mid14`
   shows "Christ—" with no "by".
@@ -174,3 +173,4 @@ unfold keep the typed words, the clock and the keyboard: one tree, and the input
 - 2026-12-11 · A Retry finished after the session's save adds no typing time · Voice's recording time stops at the write too; one rule for both modes (review F14).
 - 2026-12-11 · `last_mode` saves like the other study prefs: fire-and-forget, no rollback, no error · A lost write costs only the default next time; a new error path for it alone isn't worth it (review F15).
 - 2026-12-11 · The typed card and bar pad `insets.right`; voice's page doesn't · On the closed Duo's outer display the typed card sits high enough to run under the right-edge status bar, voice's centered card already clears it (review F7).
+- 2026-12-11 · Peeking in typing changes only the view: no taint, no "Revealed" note, the typed score stands; voice keeps its penalty · Caelan (R8-1): typing is practice and never counts, so a peek penalty only misleads. Replaces the earlier "peek as in voice" rule and review F10/F16's labels.

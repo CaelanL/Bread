@@ -46,7 +46,7 @@ tags: [fresh-seed]
 - extendedWaitUntil:
     visible: "Verse 2"
     timeout: 10000
-# A peeked chunk's bar says it won't count, as voice's card does (F10).
+# A peek changes only the view in typing: the bar shows the score with no "Revealed" note (R8-1).
 - tapOn: "Show words"
 - repeat:
     while:
@@ -55,7 +55,8 @@ tags: [fresh-seed]
     times: 80
     commands:
       - inputText: "a"
-- assertVisible: "Revealed — this chunk won't count"
+- assertVisible: ".*/.* words"
+- assertNotVisible: "Revealed.*"
 - takeScreenshot: typing-session-4-peeked-bar
 - tapOn: "Close"
 - extendedWaitUntil:

@@ -35,8 +35,7 @@ tags: [fresh-seed]
 - inputText: "s"
 - inputText: "d"
 - takeScreenshot: typing-finish-2-hard-mid-chunk
-# A peeked last chunk: the bar holds Exit and Results, so the label is the short form (F16). Only the
-# shot shows a cut label: assertVisible reads the full text either way.
+# A peek changes only the view in typing (R8-1): no "Revealed" note, and the results keep the typed score.
 - tapOn: "Show words"
 - repeat:
     while:
@@ -47,13 +46,15 @@ tags: [fresh-seed]
       - inputText: "a"
 - assertNotVisible:
     id: "retry-button"
-- assertVisible: "Revealed · won't count"
+- assertNotVisible: "Revealed.*"
 - takeScreenshot: typing-finish-3-peeked-result-bar
 - tapOn:
     id: "typing-next"
 - extendedWaitUntil:
     visible: "Typed practice"
     timeout: 10000
+# The typed score (5 of 38 words), not 0: the peek above doesn't taint a typed chunk.
+- assertVisible: "Score 13 percent"
 - assertNotVisible: ".*passed.*"
 - assertNotVisible: "90% to pass"
 - takeScreenshot: typing-finish-4-results

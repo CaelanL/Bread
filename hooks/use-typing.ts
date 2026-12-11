@@ -15,16 +15,15 @@ export interface TypingAttempt {
 
 /**
  * Typed practice: the keystrokes and clock of the chunk being typed. A first letter starts an attempt on
- * the current chunk; the last word hands the result to the session (`submitTyped`), so peek, retry and
- * saving are voice's.
+ * the current chunk; the last word hands the result to the session (`submitTyped`), so retry and saving
+ * are voice's. A peek doesn't change a typed score (R8-1).
  */
-export function useTyping({ enabled, chunks, currentIndex, completedChunks, getPeekedChunks, submitTyped }: {
+export function useTyping({ enabled, chunks, currentIndex, completedChunks, submitTyped }: {
   enabled: boolean;
   chunks: Chunk[];
   currentIndex: number;
   completedChunks: ReadonlySet<number>;
-  getPeekedChunks: () => ReadonlySet<number>;
-  submitTyped: (index: number, result: RecordingScore, typedMs: number, isPeeked: boolean) => void;
+  submitTyped: (index: number, result: RecordingScore, typedMs: number) => void;
 }) {
   const plans = useMemo(() => chunks.map((chunk) => planTyping(chunk.text)), [chunks]);
   const [attempt, setAttempt] = useState<TypingAttempt | null>(null);
@@ -52,12 +51,10 @@ export function useTyping({ enabled, chunks, currentIndex, completedChunks, getP
     }
     const alignment = typedAlignment(words, outcomes);
     const display = { score: calculateChunkScore(alignment), transcription: '', alignment };
-    const isPeeked = getPeekedChunks().has(current.index);
-    const missing = typedAlignment(words, []);
-    const scored = current.isRetry ? undefined : isPeeked ? { score: 0, transcription: '', alignment: missing } : display;
+    const scored = current.isRetry ? undefined : display;
     if (!current.isRetry) finishedRef.current.add(current.index);
     update(null);
-    submitTyped(current.index, { display, scored }, clock.ms, isPeeked);
+    submitTyped(current.index, { display, scored }, clock.ms);
   };
 
   const retry = () => update({ index: currentIndex, isRetry: true, outcomes: [], clock: NEW_CLOCK });

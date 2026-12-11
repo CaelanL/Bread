@@ -60,7 +60,7 @@ interface UseStudySessionReturn {
 
   // Recording result handler
   processRecording: (submission: RecordingSubmission, isPeeked: boolean) => Promise<void>;
-  submitTyped: (index: number, result: RecordingScore, typedMs: number, isPeeked: boolean) => void;
+  submitTyped: (index: number, result: RecordingScore, typedMs: number) => void;
 
   // Refs
   flatListRef: React.RefObject<FlatList | null>;
@@ -230,9 +230,9 @@ export function useStudySession({
   }, [chunks, totalRecordingDurationMs, applyResult]);
 
   // A typed attempt is finished. Its time counts, retries included; voice's recording time stays 0.
-  const submitTyped = useCallback((index: number, result: RecordingScore, typedMs: number, isPeeked: boolean) => {
+  const submitTyped = useCallback((index: number, result: RecordingScore, typedMs: number) => {
     typedAttemptsRef.current.push(typedMs);
-    applyResult(index, result, isPeeked, 0);
+    applyResult(index, result, false, 0);
   }, [applyResult]);
 
   // Navigation actions
