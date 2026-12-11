@@ -26,6 +26,11 @@ export default {
       // Ignored: appVersionSource "remote" in eas.json means EAS owns
       // the real buildNumber (14+ as of Aug 2026).
       buildNumber: "1",
+      // Writes ITSAppUsesNonExemptEncryption = false: Bread uses only standard HTTPS/TLS, so App
+      // Store Connect stops asking the export compliance question for each build.
+      config: {
+        usesNonExemptEncryption: false,
+      },
       infoPlist: {
         NSMicrophoneUsageDescription: "Bread needs microphone access to record your verse recitations for accuracy scoring.",
       },
