@@ -35,6 +35,7 @@ How a change gets from a branch to phones. Three things reach prod, on three clo
 - No match means a native change: `build_ios` builds, and `submit_ios_build` submits to App Store Connect.
 
 - `submit_ios_build` uploads the build to App Store Connect (`eas submit`). It doesn't submit it for review: that, the What's New text and the release are done by hand in App Store Connect.
+- `ios.config.usesNonExemptEncryption: false` in `app.config.js` writes `ITSAppUsesNonExemptEncryption = false` to Info.plist, so App Store Connect doesn't ask the export compliance question for each build. It is native: changing it needs a store build.
 - Step 7 of `npm run release` waits up to 75 minutes for the run and prints "Submitted to the App Store" when the submit job passed, "Deploy live" otherwise.
 
 To pause shipping for a release, remove the three jobs after `get_ios_build` on that release's branch and say so at the top of the file; step 7 then prints "Deploy live" with nothing reaching phones.
@@ -98,3 +99,4 @@ network hash. Setting it in prod needs Caelan's yes; until then it uses a plain 
 - 2026-11-22 · Skip `package.json` scripts in the fingerprint, keep `version` · A scripts-only merge (#76) forced a store build for nothing, and a forgotten version bump must still route to a store build.
 - 2026-11-22 · No `image` pin in `eas.json` · `auto` follows the SDK, and a pin would need changing at every SDK upgrade.
 - 2026-12-10 · `db push --skip-vault` · Otherwise the CLI copies the local `[db.vault]` values in `supabase/config.toml` into prod's Vault.
+- 2026-12-10 · `usesNonExemptEncryption: false` · Bread's only encryption is standard HTTPS/TLS, which is exempt; without the key every build waited on "Missing Compliance".
