@@ -142,6 +142,8 @@ unfold keep the typed words, the clock and the keyboard: one tree, and the input
   row with typing time inside the ceiling and no recording time, progress and `last_practiced_at`
   unchanged, `last_mode = 'typing'` (`.maestro/scripts/typing-session.js`), and setup still reads "Start
   typing".
+- `npm run sim -- flow typing-long`: Romans 8:31-39 as one chunk, taller than the card, typed one letter
+  at a time on Hard and Easy: the caret and the next word stay above the keyboard.
 - `npm run sim -- flow typing-finish`: Easy, three letters, X (nothing saved); then Hard, All: the caret,
   a peek and its short label (check the shot for a cut), no Retry, the results page with "Typed practice" and no "passed" or "90% to pass", and one typed row.
 - `npm run sim -- shot "/dev-session?s=seed-psalm-23-1-3,medium,1,,typing" --as reader-a`: Medium blanks
