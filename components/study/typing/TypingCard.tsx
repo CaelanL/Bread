@@ -58,7 +58,7 @@ export function TypingCard({
         ref={scrollRef}
         style={styles.scroll}
         onContentSizeChange={() => { if (empty) scrollRef.current?.scrollToEnd({ animated: true }); }}
-        keyboardShouldPersistTaps="handled"
+        keyboardShouldPersistTaps="always"
       >
         <View testID="typing-card-text" style={[styles.words, { columnGap: (large ? 7 : 5) * fontScale }]}>
           {words.map((word, d) => {
@@ -73,7 +73,7 @@ export function TypingCard({
               : blank || (revealed && chunk.displayWords[d].isBlank && difficulty === 'medium') ? withAlpha(colors.text, revealed ? 0.15 : 0.4)
               : undefined;
             return (
-              <View key={d} onLayout={(e) => { wordY.current[d] = e.nativeEvent.layout.y; }}>
+              <View key={d} testID={revealed && chunk.displayWords[d].isBlank ? 'typing-word-filled' : undefined} onLayout={(e) => { wordY.current[d] = e.nativeEvent.layout.y; }}>
                 <Text style={[styles.word, large && styles.wordLarge, word.isBlank && difficulty === 'medium' && styles.blankWord, { color }]}>
                   {word.text}
                 </Text>

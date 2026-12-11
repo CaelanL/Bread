@@ -6,7 +6,7 @@ import { ProgressCard } from '@/components/study/setup/ProgressCard';
 import { ReferenceBubble } from '@/components/study/setup/ReferenceBubble';
 import { Collapse, linear, listShift } from '@/components/study/setup/collapse-motion';
 import { SetupColumn } from '@/components/study/setup/SetupColumn';
-import { StartButton } from '@/components/study/setup/StartButton';
+import { StartRow } from '@/components/study/setup/StartButton';
 import { PREVIEW_INSET, PREVIEW_TEXT } from '@/components/study/setup/VersePreview';
 import { HiddenBars, VerseTravel, type VerseFrame } from '@/components/study/setup/VerseTravel';
 import { GlassButton } from '@/components/ui/Glass';
@@ -260,7 +260,7 @@ function SplitSetup({ setup, verseWidth, verseLayout, verseStyle, onOpenPassage,
   const expandRef = useRef<ViewInstance>(null);
   const textRef = useRef<ViewInstance>(null);
   const showRef = useRef<ViewInstance>(null);
-  const { verse, verseText, textLoading, difficulty, chunkSize, totalVerses } = setup;
+  const { verse, verseText, textLoading, difficulty, chunkSize, totalVerses, mode } = setup;
   if (!verse) return null;
   const { top, lineWidth, size, lines, bars } = verseLayout;
 
@@ -318,7 +318,7 @@ function SplitSetup({ setup, verseWidth, verseLayout, verseStyle, onOpenPassage,
           contentContainerStyle={[styles.sectionsContent, { paddingTop: top }]}
           showsVerticalScrollIndicator={false}
         >
-        <ProgressCard progress={verse.progress} />
+        <ProgressCard progress={verse.progress} dimmed={mode === 'typing'} />
         <View style={styles.difficulty}>
           <DifficultySwitcher value={difficulty} onChange={setup.pickDifficulty} />
         </View>
@@ -334,7 +334,7 @@ function SplitSetup({ setup, verseWidth, verseLayout, verseStyle, onOpenPassage,
         )}
         </ScrollView>
         <View style={styles.start}>
-          <StartButton onPress={setup.handleStartSession} />
+          <StartRow mode={mode} onPickMode={setup.pickMode} onStart={setup.handleStartSession} />
         </View>
       </View>
     </>

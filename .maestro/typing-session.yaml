@@ -23,7 +23,12 @@ tags: [fresh-seed]
 - inputText: "a"
 - inputText: "s"
 - inputText: "d"
+- assertVisible:
+    id: "typing-word-filled"
 - takeScreenshot: typing-session-2-medium-mid-chunk
+# A tap on the verse mid-chunk keeps the keyboard: the letters after it still finish the chunk (F1).
+- tapOn:
+    id: "typing-card-text"
 - repeat:
     while:
       notVisible:

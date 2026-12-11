@@ -49,10 +49,7 @@ export async function logSessionAttempt(data: SessionAttemptData): Promise<void>
     ...(data.mode && { mode: data.mode, typing_duration_ms: data.typingDurationMs }),
   });
 
-  if (error) {
-    console.error('[ANALYTICS] Failed to log session attempt:', error);
-    return;
-  }
+  if (error) throw error;
   // Home's streak counts these rows, so it reloads once this one is in, not only after the progress save.
   useAppStore.getState().markSessionSaved();
 }

@@ -84,10 +84,11 @@ import { scheduleOnRN } from 'react-native-worklets';
 // the user tapped done, so they still see how far they got.
 const MAX_RECORDING_MS = 300_000;
 
-// A wide window (the Recite and Result boards): the cards' band between the title and the controls,
+// A wide window (the Recite and Result boards): the cards' band between the title and the controls
+// (typing has no controls on the page: its bar sits under the pages, so the band runs nearly to it),
 // their widest, and the chunk pages' fade while the chunk sidebar slides (the `Collapse` windows, so the
 // pages change width unseen).
-const WIDE_CARDS = { top: 80, bottom: 130, side: 32, max: 620 };
+const WIDE_CARDS = { top: 80, bottom: 130, typedBottom: 24, side: 32, max: 620 };
 const PAGE_FADE = [...Collapse.setupFadeOut, ...Collapse.paneFadeIn];
 /** The chunk sidebar's button: inset from the top and left, and the gap under it. */
 const SIDEBAR_EDGE = 20;
@@ -652,7 +653,7 @@ function StudySession() {
           <View style={[
             styles.cardsArea,
             styles.cardsTop,
-            wide && [styles.cardsWide, { top: insets.top + WIDE_CARDS.top, left: cardsSide, right: cardsSide }],
+            wide && [styles.cardsWide, { top: insets.top + WIDE_CARDS.top, bottom: WIDE_CARDS.typedBottom, left: cardsSide, right: cardsSide }],
           ]}>
             <TypingCard
               chunk={item}
@@ -874,7 +875,7 @@ function StudySession() {
             pagingEnabled
             showsHorizontalScrollIndicator={false}
             scrollEnabled={!swipeLocked || session.showResults}
-            keyboardShouldPersistTaps="handled"
+            keyboardShouldPersistTaps="always"
             onViewableItemsChanged={onViewableItemsChanged}
             viewabilityConfig={viewabilityConfig}
             initialScrollIndex={currentIndex > 0 ? currentIndex : undefined}

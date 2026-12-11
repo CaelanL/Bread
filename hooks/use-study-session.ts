@@ -169,7 +169,13 @@ export function useStudySession({
           showErrorToast('Failed to save your progress.');
         });
     }
-    if (attempt) logSessionAttempt(attempt).catch((e) => console.error('[STUDY] Failed to log attempt:', e));
+    if (attempt) {
+      logSessionAttempt(attempt).catch((e) => {
+        console.error('[STUDY] Failed to log attempt:', e);
+        // A typed session's only write is this row (voice already toasts a failed progress save).
+        if (attempt.mode === 'typing') showErrorToast('Failed to save your practice.');
+      });
+    }
   }, [verseId, difficulty]);
 
   const saveBase = useCallback((sessionVerse: SavedVerse) => ({

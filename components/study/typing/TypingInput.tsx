@@ -43,6 +43,8 @@ export function TypingInput({ focused, onLetter, onReturn }: {
       }}
       onChangeText={(text) => { if (text) ref.current?.clear(); }}
       onSubmitEditing={onReturn}
+      // Anything else that takes focus mid-chunk (a tap the page doesn't handle, a rotation) would leave no keyboard.
+      onBlur={() => { if (focused) ref.current?.focus(); }}
     />
   );
 }

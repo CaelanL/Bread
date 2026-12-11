@@ -1,9 +1,8 @@
 import { ChunkRow } from '@/components/study/setup/ChunkRow';
 import { DifficultySwitcher } from '@/components/study/setup/DifficultySwitcher';
-import { ModeSwitch } from '@/components/study/setup/ModeSwitch';
 import type { PassageOrigin } from '@/components/study/setup/PassageCard';
 import { ProgressCard } from '@/components/study/setup/ProgressCard';
-import { StartButton } from '@/components/study/setup/StartButton';
+import { PRACTICE_LINE_HEIGHT, StartRow } from '@/components/study/setup/StartButton';
 import { VersePreview } from '@/components/study/setup/VersePreview';
 import { Colors, withAlpha } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -11,14 +10,13 @@ import type { StudySetup } from '@/hooks/use-study-setup';
 import { useAppStore } from '@/lib/store';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ComponentProps } from 'react';
-import { ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import type Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // Docked Start height, and the practice line over it with typing on. Used to reserve scroll padding
 // so content can scroll fully past it without being hidden under it.
 const START_BUTTON_HEIGHT = 56;
-const PRACTICE_LINE_HEIGHT = 26;
 
 /**
  * Study setup as one column, in the phone's order: the preview, Difficulty, Your Progress, Verses per
@@ -86,15 +84,7 @@ export function SetupColumn({ setup, previewLines, paddingTop, side = 20, onOpen
       />
 
       <View style={[styles.startDock, { left: side, right: side, bottom: Math.max(insets.bottom - 8, 4) }]} pointerEvents="box-none">
-        {typing && (
-          <Text style={[styles.practiceLine, { color: colors.icon }]}>Practice only · doesn&apos;t change your progress</Text>
-        )}
-        <View style={styles.startRow}>
-          <ModeSwitch value={mode} onChange={setup.pickMode} />
-          <View style={styles.container}>
-            <StartButton onPress={setup.handleStartSession} typing={typing} />
-          </View>
-        </View>
+        <StartRow mode={mode} onPickMode={setup.pickMode} onStart={setup.handleStartSession} />
       </View>
     </View>
   );
@@ -115,15 +105,5 @@ const styles = StyleSheet.create({
   },
   startDock: {
     position: 'absolute',
-  },
-  startRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  practiceLine: {
-    fontSize: 13,
-    lineHeight: 18,
-    textAlign: 'center',
-    marginBottom: PRACTICE_LINE_HEIGHT - 18,
   },
 });
