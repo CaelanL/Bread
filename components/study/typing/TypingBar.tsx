@@ -21,7 +21,7 @@ export function TypingBar({ result, isPeeked, isRetryResult, canRetry, allDone, 
   const label = isPerfect(alignment) ? 'Perfect!' : score >= 90 ? 'Great!' : score >= 65 ? 'Good effort!' : 'Keep Practicing';
   const right = alignment.filter((word) => word.status === 'correct').length;
   // Two short lines, so the bar fits beside Exit, Retry and Results on a 393 pt iPhone.
-  const status = isPeeked ? 'Revealed' : isRetryResult ? 'Retry' : label;
+  const status = isPeeked ? 'Revealed — this chunk won\'t count' : isRetryResult ? 'Retry' : label;
 
   return (
     <View testID="typing-bar" style={[styles.bar, { backgroundColor: colors.cardAlt, borderTopColor: colors.border }]}>
