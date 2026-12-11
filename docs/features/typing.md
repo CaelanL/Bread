@@ -43,8 +43,9 @@ token at a time, so a token's index is its `displayWords` index, and runs `token
   ("3", "144,000", "10th"), a word whose letter isn't a–z, and the superscript verse numbers (they are
   only in `displayWords`).
 
-A token shows once every word in it is judged (`revealAt`). One that fills in by itself shows when the
-word before it is judged, so trailing punctuation fills with the last word.
+Each typed word shows once it's judged, with the punctuation after it (`displayPieces`), so "world—and"
+shows "world—" after its w. A token with nothing to type shows when the word before it is judged
+(`revealAt`).
 
 **Keys.** `acceptInput` takes one letter a–z, either case. Anything else is ignored, not judged: digits,
 space, symbols, return, and several characters at once (paste, dictation, autocomplete). The input
@@ -83,11 +84,13 @@ or not reached is `missing`, nothing is `added`. It goes through the existing `c
 - **Hard:** an empty card with a bronze caret; words appear as they're judged.
 - The next word has a bronze underline (a blank's line turns bronze); a wrong word a red one.
 - Words joined by a dash show and color on their own (`displayPieces`): "world—and" shows "world—"
-  once its w is typed, and a wrong a turns only "and" red. Each sits inside its display word's width.
+  once its w is typed, and a wrong a turns only "and" red. Each piece is drawn at its own width from the
+  start and wraps on its own, so on Hard "by" can start the next line while "Christ—" stays put.
 - **Peek** works as voice: on Medium and Hard a reveal taints the chunk, which then scores every word
   missing; Easy's eye cycles show, some, all with no taint.
 - **After a chunk,** `TypingBar` sits above the keyboard, which stays up: score and "8/9 words" over
-  the label ("Revealed — this chunk won't count", as on voice's card, or "Retry"), Retry (not on a single chunk; display-only) and Next. Return acts as Next. Swiping is locked
+  the label ("Revealed — this chunk won't count", as on voice's card, shortened to "Revealed · won't count"
+  beside Exit on the last chunk; or "Retry"), Retry (not on a single chunk; display-only) and Next. Return acts as Next. Swiping is locked
   from a chunk's first letter until its last; a Retry not yet begun is dropped on a swipe.
 - When every chunk is done the keyboard goes down. The results page (`SessionFinish` with `typed`)
   shows the score and "Typed practice", with no pass line, 90 mark, title or haptic.
@@ -140,10 +143,12 @@ unfold keep the typed words, the clock and the keyboard: one tree, and the input
   unchanged, `last_mode = 'typing'` (`.maestro/scripts/typing-session.js`), and setup still reads "Start
   typing".
 - `npm run sim -- flow typing-finish`: Easy, three letters, X (nothing saved); then Hard, All: the caret,
-  no Retry, the results page with "Typed practice" and no "passed" or "90% to pass", and one typed row.
+  a peek and its short label (check the shot for a cut), no Retry, the results page with "Typed practice" and no "passed" or "90% to pass", and one typed row.
 - `npm run sim -- shot "/dev-session?s=seed-psalm-23-1-3,medium,1,,typing" --as reader-a`: Medium blanks
   with the keyboard up. The dev sign-in hop keeps only the first query param, so typed sessions open
   through `/dev-session`.
+- `shot "/dev-session?s=seed-psalm-23-1-3,medium,1,typed3+peek,typing" --as reader-a`: a peeked last
+  chunk's bar beside Exit, Retry and Results reads "Revealed · won't count" with no "…".
 - Words joined by a dash: add Ephesians 2:5 (ESV) to reader-a, then shoot
   `/dev-session?s=<its client id>,hard,1,mid15x,typing`: "Christ—" in black, "by" alone in red; `mid14`
   shows "Christ—" with no "by".
@@ -156,7 +161,7 @@ unfold keep the typed words, the clock and the keyboard: one tree, and the input
 - 2026-12-11 · First letter only, judged at once, no second try; neighbor keys forgiven by the table above · Modeled on Bible Memory App's mechanic, with the key map spelled out (Caelan, rounds 2 to 4).
 - 2026-12-11 · Typed words come from `tokenize`, exported unchanged · Typed and spoken agree on what a word is. Judging one key against one known letter isn't a transcription comparison (invariant 6), so it lives in `lib/typing/`.
 - 2026-12-11 · Keys are judged from `onKeyPress`, not the field's text · A change event can carry two fast letters; a key press is always one, and paste or dictation arrive as one multi-character key, which is ignored.
-- 2026-12-11 · A display token with two words ("world—and") shows once both are judged · Its blank and its colour stay one unit, as voice draws it.
+- 2026-12-11 · Words joined by a dash show, color and wrap on their own · Typing a letter moves the card forward, and a wrong second word mustn't redden a right first one (review F13, F18).
 - 2026-12-11 · 20 s gap cap, leaving the app closes the gap, a 5 s per word ceiling in the app and the database · Caelan: the gap is insurance for walking away; the ceiling is a catch-all for a timing bug.
 - 2026-12-11 · `session_attempts.mode` and `user_verses.last_mode` share `voice | typing`, and voice rows keep writing NULL · A voice save stays what it was (invariant 11).
 - 2026-12-11 · Both modes save through one pure `planSessionSave` · "Typing never writes progress" is tested through the path the app runs.

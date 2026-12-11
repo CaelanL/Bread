@@ -28,7 +28,7 @@ Schema: `supabase/migrations/`. Generated columns and types:
 | `notification_log` | per-user | Send log, pruned after 30 days |
 | `feedback_reports` | per-user, insert only | [Feedback](../features/feedback.md) |
 
-Notification tables: `docs/features/notifications.md`.
+Notifications: `docs/features/notifications.md`.
 
 ## Per-table detail
 
@@ -230,7 +230,7 @@ users). Rules: [insights.md](../features/insights.md).
 | `delete_own_account()` | SECURITY DEFINER, signed in, `search_path ''` | orders account deletion across tables |
 | `orphaned_feedback_photos()` | SECURITY DEFINER, service role only | [sweep](../features/feedback.md) |
 | `register_device_token(token, platform)` | fn (SECURITY DEFINER) | assigns token to caller, even if taken |
-| `reorder_collections` | invoker, authenticated only | saves custom order atomically |
+| `reorder_collections` | invoker, authenticated only | saves full custom order atomically |
 | `copy_verse_to_collection` | invoker, authenticated only | checks both owners (junction RLS checks only the verse's) |
 | `add_verse`, `delete_verse`, `delete_collection`, `save_verse_progress` | invoker, signed in | [add](../features/adding-verses.md#verse-identity), [delete](../features/library.md#deleting-a-verse), [progress](../features/review.md#what-a-session-writes) |
 | shared collection functions | invoker wrappers | [table](../features/shared-collections.md#functions) |
