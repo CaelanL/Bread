@@ -21,7 +21,7 @@ import { composeDisplayName } from '@/lib/shared/display-name';
 import { isSharedRole, normalizeInviteCode } from '@/lib/shared/invite-code';
 import { getSharedMembers, type SharedMember } from '@/lib/shared/invites';
 import { canEditShared, collectionRemoval, type ProgressCell, type SharedReference } from '@/lib/shared/progress';
-import type { BibleVersion, Collection, Difficulty, SavedVerse, SharedCollectionInfo, SharedRole, SortOption, VerseProgress } from '@/lib/storage';
+import type { BibleVersion, Collection, Difficulty, SavedVerse, SharedCollectionInfo, SharedRole, SortOption, StudyMode, VerseProgress } from '@/lib/storage';
 import { DEFAULT_COLLECTION_ID, DEFAULT_PROGRESS, DEFAULT_SORT, IN_PROGRESS_COLLECTION_ID, MASTERED_COLLECTION_ID, formatVerseReference, parseCollectionRow, parseProgress, parseVerseRowExtras, updateCollectionSort, updateVerseStudyPrefs } from '@/lib/storage';
 import { showErrorToast } from '@/lib/toast';
 import type { Database } from '@/supabase/database.types';
@@ -209,7 +209,7 @@ interface AppState {
     fullSession?: boolean,
   ) => Promise<void>;
   resetVerseProgress: (id: string) => Promise<void>;
-  setVerseStudyPrefs: (id: string, chunkSize: number, difficulty: Difficulty) => void;
+  setVerseStudyPrefs: (id: string, chunkSize: number, difficulty: Difficulty, mode: StudyMode) => void;
 
   // Reset
   clear: () => void;
@@ -2031,13 +2031,13 @@ export const useAppStore = create<AppState>((set, get) => ({
     });
   },
 
-  setVerseStudyPrefs: (id, chunkSize, difficulty) => {
+  setVerseStudyPrefs: (id, chunkSize, difficulty, mode) => {
     // No-op when unchanged: the setup screen saves on every edit and
     // on session start, and a redundant set() would swap the verse's
     // object identity — re-rendering every subscriber (visible as a
     // flicker on the setup screen mid-navigation) for nothing.
     const existing = findVerse(get(), id);
-    if (!existing || (existing.lastChunkSize === chunkSize && existing.lastDifficulty === difficulty)) {
+    if (!existing || (existing.lastChunkSize === chunkSize && existing.lastDifficulty === difficulty && existing.lastMode === mode)) {
       return;
     }
 
@@ -2047,13 +2047,13 @@ export const useAppStore = create<AppState>((set, get) => ({
     // just means the setup screen falls back to defaults next open.
     set((state) => ({
       verses: state.verses.map((v) =>
-        v.id === id ? { ...v, lastChunkSize: chunkSize, lastDifficulty: difficulty } : v,
+        v.id === id ? { ...v, lastChunkSize: chunkSize, lastDifficulty: difficulty, lastMode: mode } : v,
       ),
       masteredVerses: state.masteredVerses.map((v) =>
-        v.id === id ? { ...v, lastChunkSize: chunkSize, lastDifficulty: difficulty } : v,
+        v.id === id ? { ...v, lastChunkSize: chunkSize, lastDifficulty: difficulty, lastMode: mode } : v,
       ),
     }));
-    void updateVerseStudyPrefs(id, chunkSize, difficulty);
+    void updateVerseStudyPrefs(id, chunkSize, difficulty, mode);
   },
 
   // ============ RESET ============

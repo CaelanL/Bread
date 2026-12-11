@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { FlatList } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { type SavedVerse, type Difficulty as StorageDifficulty } from '@/lib/storage';
+import { type SavedVerse, type Difficulty as StorageDifficulty, type StudyMode } from '@/lib/storage';
 import { findVerse, useAppStore, useHydrated } from '@/lib/store';
 import { getVerseText, peekVerseText } from '@/lib/api/bible';
 import {
@@ -14,7 +14,7 @@ import {
   createResultsPageItem,
 } from '@/lib/study-chunks';
 import { processRecording as processRecordingApi, logSessionAttempt } from '@/lib/api';
-import { planSessionSave, type StudyMode } from '@/lib/session-save';
+import { planSessionSave } from '@/lib/session-save';
 import { showErrorToast } from '@/lib/toast';
 import { getChunkReview, saveChunkResult, scoredAlignments, type ChunkResults } from '@/lib/transcription/chunk-results';
 import type { RecordingState, RecordingSubmission } from '@/lib/transcription/recording-controls';

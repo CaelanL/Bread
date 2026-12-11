@@ -31,6 +31,7 @@ function pickVerse(v: SavedVerse): SavedVerse {
     lastPracticedAt: v.lastPracticedAt,
     lastChunkSize: v.lastChunkSize,
     lastDifficulty: v.lastDifficulty,
+    lastMode: v.lastMode,
     updatedAt: v.updatedAt,
   };
 }

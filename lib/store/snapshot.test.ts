@@ -25,6 +25,7 @@ const verse: SavedVerse = {
   lastPracticedAt: '2026-11-13T10:00:00Z',
   lastChunkSize: 2,
   lastDifficulty: 'hard',
+  lastMode: 'typing',
   updatedAt: '2026-11-13T10:00:00.123456+00:00',
 };
 const collections: Collection[] = [

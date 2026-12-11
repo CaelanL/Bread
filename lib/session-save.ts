@@ -1,11 +1,9 @@
 // lib-ok: What a voice or typed session saves on finish or exit, pure so "typing never writes progress" is tested.
 import type { SessionAttemptData } from '@/lib/api/analytics';
-import type { SavedVerse } from '@/lib/storage';
+import type { SavedVerse, StudyMode } from '@/lib/storage';
 import { calculateFinalScore, calculatePartialScore, type AlignmentWord, type Chunk, type Difficulty } from '@/lib/study-chunks';
 import { sessionTypingMs } from '@/lib/typing/clock';
 import { planTyping, typedAlignment } from '@/lib/typing/judge';
-
-export type StudyMode = 'voice' | 'typing';
 
 interface SessionSaveInput {
   mode: StudyMode;
