@@ -18,7 +18,7 @@ const wrongFor = (expected: string) => ['q', 'm'].find((c) => c !== expected && 
  * `finish` then shows the results page, `closed` starts with the chunk sidebar hidden. Typed sessions
  * take `typed<n>` (types the first n chunks through the real typed path, one wrong letter in each
  * after the first) and `mid` (three letters into the next chunk; `mid<n>` n letters, `mid<n>x` the last one
- * wrong). Reached through
+ * wrong; `peek` reveals the last typed chunk first). Reached through
  * `/dev-session`. Finishing every chunk saves the score to the local database, like a real session.
  */
 export function useSessionDemo(
@@ -38,10 +38,11 @@ export function useSessionDemo(
   const midWrong = midWord?.[2] === 'x';
   const midSent = useRef(false);
   const finish = words.includes('finish');
+  const peek = words.includes('peek');
   const recording = words.includes('rec');
   const sent = useRef(-1);
   const shown = useRef(false);
-  const { chunks, completedChunks, loading, processRecording, flatListRef, setCurrentIndex, currentIndex } = session;
+  const { chunks, completedChunks, loading, processRecording, flatListRef, setCurrentIndex, currentIndex, peekChunk } = session;
   const target = Math.min(typed ? typedCount : done, chunks.length);
 
   useEffect(() => {
@@ -68,6 +69,7 @@ export function useSessionDemo(
       }
       if (sent.current === index) return;
       sent.current = index;
+      if (peek && index === target - 1) peekChunk(index);
       typed.plans[index].words.forEach((word, i) => typed.press(index > 0 && i === 1 ? wrongFor(word.letter) : word.letter));
       return;
     }
@@ -89,7 +91,7 @@ export function useSessionDemo(
       liveSession,
       isCurrent: () => true,
     }, false);
-  }, [chunks, completedChunks, currentIndex, finish, flatListRef, loading, mid, processRecording, recording, setCurrentIndex, target, typed]);
+  }, [chunks, completedChunks, currentIndex, finish, flatListRef, loading, mid, peek, peekChunk, processRecording, recording, setCurrentIndex, target, typed]);
 
   // `mid`: letters into the chunk on screen, once the typed chunks before it are done.
   useEffect(() => {
