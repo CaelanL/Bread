@@ -20,17 +20,18 @@ export function TypingBar({ result, isPeeked, isRetryResult, canRetry, allDone, 
   const { score, alignment } = result;
   const label = isPerfect(alignment) ? 'Perfect!' : score >= 90 ? 'Great!' : score >= 65 ? 'Good effort!' : 'Keep Practicing';
   const right = alignment.filter((word) => word.status === 'correct').length;
-  const note = isPeeked ? 'Revealed · this chunk won’t count' : isRetryResult ? 'Retry · practice only' : 'Typed practice';
+  // Two short lines, so the bar fits beside Exit, Retry and Results on a 393 pt iPhone.
+  const status = isPeeked ? 'Revealed' : isRetryResult ? 'Retry' : label;
 
   return (
     <View testID="typing-bar" style={[styles.bar, { backgroundColor: colors.cardAlt, borderTopColor: colors.border }]}>
       <View style={styles.summary}>
         <Text style={styles.scoreLine} numberOfLines={1}>
           <Text style={[styles.score, { color: getScoreColor(score) }]}>{score}%</Text>
-          <Text style={[styles.label, { color: colors.text }]}>  {label}</Text>
+          <Text style={[styles.note, { color: colors.icon }]}>  {right}/{alignment.length} words</Text>
         </Text>
-        <Text style={[styles.note, { color: colors.icon }]} numberOfLines={1}>
-          {right} of {alignment.length} words · {note}
+        <Text style={[styles.label, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+          {status}
         </Text>
       </View>
       {allDone && (
@@ -61,7 +62,7 @@ export function TypingBar({ result, isPeeked, isRetryResult, canRetry, allDone, 
         onPress={onNext}
         style={({ pressed }) => [styles.next, { backgroundColor: colors.primary }, pressed && styles.pressed]}
       >
-        <Text style={[styles.nextText, { color: colors.white }]}>{allDone ? 'See Results' : 'Next'}</Text>
+        <Text style={[styles.nextText, { color: colors.white }]}>{allDone ? 'Results' : 'Next'}</Text>
         <IconSymbol name="arrow.right" size={18} color={colors.white} />
       </Pressable>
     </View>
@@ -82,8 +83,8 @@ const styles = StyleSheet.create({
   summary: { flex: 1 },
   scoreLine: { fontSize: 15 },
   score: { fontSize: 20, fontWeight: '700' },
-  label: { fontSize: 15, fontWeight: '500' },
-  note: { fontSize: 12, marginTop: 2 },
+  label: { fontSize: 15, fontWeight: '500', marginTop: 1 },
+  note: { fontSize: 13 },
   round: { width: 44, height: 44, borderRadius: Radius.full, alignItems: 'center', justifyContent: 'center' },
   next: { height: 44, paddingHorizontal: 18, borderRadius: Radius.full, flexDirection: 'row', alignItems: 'center', gap: 6 },
   nextText: { fontSize: 16, fontWeight: '600' },

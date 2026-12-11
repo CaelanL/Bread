@@ -209,7 +209,7 @@ function StudySession() {
   // Bar levels live in a shared value so the waveform animates on the
   // UI thread without re-rendering this screen (20x/sec while recording)
   const waveformLevels = useSharedValue<number[]>(new Array(WAVEFORM_SAMPLES).fill(0));
-  const devDemo = useSessionDemo(session, demo, waveformLevels);
+  const devDemo = useSessionDemo(session, demo, waveformLevels, typing ? typed : undefined);
 
   // A wide window: the close button in a rail at the right edge and, with two or more chunks, the chunk
   // sidebar on the left. `chunksHidden` is where the sidebar is heading; the pages take their new width
@@ -821,7 +821,7 @@ function StudySession() {
           <ChunkSidebar
             top={insets.top + SIDEBAR_EDGE + SIDEBAR_BUTTON + 16}
             reference={reference}
-            subtitle={`${(difficulty ?? 'easy')[0].toUpperCase()}${(difficulty ?? 'easy').slice(1)} · ${session.chunks.length} chunks`}
+            subtitle={`${(difficulty ?? 'easy')[0].toUpperCase()}${(difficulty ?? 'easy').slice(1)} · ${session.chunks.length} chunks${typing ? ' · Typing' : ''}`}
             rows={session.chunks.map((chunk, index) => {
               const review = session.getChunkReview(index, reviewState);
               return {
