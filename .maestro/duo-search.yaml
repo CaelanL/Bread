@@ -1,0 +1,35 @@
+# Collection search on the closed iPhone Duo, beside the rail: `npm run sim -- flow duo-search --device duo`.
+# reader-a opens My Verses' search and types a long query: the field ends before Cancel, which stays
+# whole, and Cancel closes search.
+appId: com.caelanliu.biblemem
+name: duo-search
+---
+- runFlow: subflows/open-app.yaml
+- openLink: com.biblemem://dev-sign-in?as=reader-a&next=%2F(tabs)%2F(library)%2Fmy-verses
+- extendedWaitUntil:
+    visible:
+      id: collection-search-open
+    timeout: 30000
+- tapOn:
+    id: collection-search-open
+- extendedWaitUntil:
+    visible:
+      id: collection-search-cancel
+    timeout: 5000
+- inputText: "a long search for a verse that is not here"
+- waitForAnimationToEnd
+- takeScreenshot: duo-search-long-query
+# Beside the rail the list is 382 pt wide: the input starts at x 48 and Cancel at 305, so the input must be
+# at most 256 wide (226 when sized to the list; 326 when it was sized to the 466 pt window).
+- assertVisible:
+    id: collection-search
+    width: 226
+    tolerance: 30
+- assertVisible:
+    id: collection-search-cancel
+- tapOn:
+    id: collection-search-cancel
+- extendedWaitUntil:
+    notVisible:
+      id: collection-search-cancel
+    timeout: 5000
