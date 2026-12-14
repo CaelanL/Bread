@@ -48,6 +48,7 @@ To pause shipping for a release, remove the three jobs after `get_ios_build` on 
 - The fingerprint hashes `patches/`, so a patch-package change routes the merge to a store build ([native-recorder.md](native-recorder.md#shipping)).
 - Store policy still applies. Changes to the app's behavior need review, and the next native build bakes in all merged JS.
 - `checkAutomatically` stays at its default, `ON_LOAD`, so users typically get an update on the second cold start.
+- A feature named in What's New must be inside the store build, not only in a live update: the first launch after an App Store install runs the build's own JavaScript.
 - Roll back with `eas update:rollback`, to the previous update or to the build's embedded bundle.
 - A binary built before `expo-updates` was added can never receive an update.
 
